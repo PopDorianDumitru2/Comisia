@@ -1,0 +1,36 @@
+{
+  "blocked_celebrity_moderation_old_panel": [
+    "Elena Vasilescu",
+    "Andrei Petrescu",
+    "Mara Ionescu",
+    "Victor Stan"
+  ],
+  "created": {
+    "ana_enache_old_panel": "",
+    "mihai_dumitrescu_old_panel": "",
+    "procuror_new_panel_test": "",
+    "psiholog_new_panel_test": ""
+  },
+  "new_panel_image": "workspace/comisia-assets/anam/media-generation-ultra-realistic-cinematic-phot-0-d3536491-07c4-479e-adff-89879f0c27d4.webp",
+  "notes": "Real avatar IDs are kept locally outside the repo (comisia-live-local-ids.json). Free plan: 10 image moderation checks/day.",
+  "pending_creation_after_quota_reset_2026-12-18T00:00Z": [
+    {
+      "image": "workspace/comisia-assets/anam/new-presedinte2.jpg",
+      "name": "Elena Vasilescu"
+    },
+    {
+      "image": "workspace/comisia-assets/anam/new-judecator-civil.jpg",
+      "name": "Mara Ionescu"
+    },
+    {
+      "image": "workspace/comisia-assets/anam/new-membru-tacut.jpg",
+      "name": "Victor Stan"
+    },
+    {
+      "image": "workspace/comisia-assets/anam/new-judecator-penal.jpg",
+      "name": "Mihai Dumitrescu"
+    }
+  ],
+  "plan": "free",
+  "provider": "anam"
+}

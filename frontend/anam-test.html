@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Comisia — test Anam (2 fețe)</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .seat { position: relative; aspect-ratio: 3/4; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #000; }
+    .seat img.loop-img, .seat .avatar-slot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .seat .avatar-slot { opacity: 0; transition: opacity 250ms ease; }
+    .seat.avatar-on .avatar-slot { opacity: 1; }
+    .seat video.avatar-live { width: 100%; height: 100%; object-fit: cover; }
+    .seat .tag { position: absolute; left: 10px; bottom: 10px; z-index: 2; background: rgba(0,0,0,.65); padding: 6px 10px; border-radius: 999px; font-size: 13px; }
+    .banner { border: 1px solid var(--gold); border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Test Anam + ElevenLabs</p>
+        <h1 style="font-size:42px">Două fețe live</h1>
+      </div>
+      <div class="status" id="status">Se încarcă configurația…</div>
+    </header>
+    <div class="banner" id="banner" hidden></div>
+    <section class="panel" id="flowPanel">
+      <h2 style="margin:0 0 8px">Flux ca în proba reală</h2>
+      <p class="fineprint" style="margin-top:0">Ordine strictă: deschidere formală (înregistrare, structură, fără feedback)
+      → 1. prezentare (din fișă) → 2. text la prima vedere → 3. speță de etică extrasă atunci → deliberare → raport.
+      Nicio notă/feedback în timpul interviului.</p>
+      <div id="stageTracker" class="status">Etapa: neînceput</div>
+      <form id="sheetForm">
+        <label>Nume și prenume <input name="nume" style="width:100%"></label>
+        <label>Studii / facultate / an <input name="studii" style="width:100%"></label>
+        <label>Experiență relevantă <textarea name="experienta" rows="2" style="width:100%"></textarea></label>
+        <label>Funcția vizată și de ce <textarea name="functie" rows="2" style="width:100%"></textarea></label>
+        <label>Realizări relevante <textarea name="realizari" rows="2" style="width:100%"></textarea></label>
+      </form>
+      <div class="controls" style="margin-top:10px">
+        <button type="button" id="startInterviewBtn">Începe interviul (deschidere formală)</button>
+        <button type="button" id="ethicsBtn">Partea 3: extrage speța de etică</button>
+        <button type="button" id="deliberateBtn">Încheie: deliberare → raport</button>
+        <span class="status" id="delibTimer" hidden></span>
+      </div>
+      <blockquote id="ethicsCase" style="font-size:18px;line-height:1.5" hidden></blockquote>
+    </section>
+    <section class="seats" id="seats"></section>
+    <section class="panel" id="textPanel">
+      <h2 style="margin:0 0 8px">Text la prima vedere</h2>
+      <p class="fineprint" style="margin-top:0">
+        Ca în probă: extragi un text (citat / proverb / filosofic / social),
+        îl pregătești în scris cu cronometru, apoi îl susții oral în fața comisiei.
+        Timp de pregătire configurabil pe server (<code>COMISIA_TEXT_PREP_SECONDS</code>:
+        600 = 10 min test, 1800 = 30 min ca în realitate).
+      </p>
+      <div class="controls">
+        <button type="button" id="drawTextBtn">Extrage textul</button>
+        <span class="status" id="prepTimer" hidden></span>
+      </div>
+      <div id="prepBox" hidden>
+        <blockquote id="unseenText" style="font-size:20px;line-height:1.5;margin:14px 0"></blockquote>
+        <p class="fineprint" id="unseenMeta"></p>
+        <label for="prepNotes">Notițe de pregătire (teză · argumente · contraargument · concluzie)</label>
+        <textarea id="prepNotes" rows="7" style="width:100%;margin-top:6px"
+          placeholder="Scrie-ți planul analizei aici. Notițele sunt private: comisia nu le vede în timpul interviului; sunt folosite doar după, la calcularea scorului."></textarea>
+        <div class="controls" style="margin-top:10px">
+          <button type="button" id="presentBtn">Am terminat — prezint oral</button>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="controls" id="controls"></div>
+      <div class="transcript" id="log" aria-live="polite"></div>
+      <p class="fineprint">
+        O sesiune Anam per tur de vorbire (plan gratuit: max 3 minute/sesiune, 1 simultană).
+        Schimbarea feței închide sesiunea și pornește agentul ElevenLabs al următorului membru;
+        contextul se poartă prin rezumat. Membrii fără avatar încă rămân pe imagine/loop.
+      </p>
+    </section>
+  </main>
+  <script type="module" src="anam-test.js"></script>
+</body>
+</html>

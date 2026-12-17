@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+.comisia-simli-budget.json
+hidden/
+*token*.html
+anam-live-test.html
+comisia-live-local-ids.json

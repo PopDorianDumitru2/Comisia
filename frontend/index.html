@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Comisia Live — simulator interviu INM</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Simulator de antrenament · INM</p>
+        <h1>Comisia</h1>
+      </div>
+      <div class="status" id="status">Mod mock pregătit</div>
+    </header>
+
+    <section class="room" aria-label="Sala comisiei">
+      <div class="members" id="members"></div>
+      <div class="table-line"></div>
+      <div class="candidate-note">
+        <span id="stageLabel">Etapa: prezentare</span>
+        <strong id="activeLabel">Elena Vasilescu · Președinta comisiei</strong>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="controls">
+        <button id="mockButton" type="button">Pornește demo mock</button>
+        <button id="liveButton" type="button">Conectează live</button>
+        <button id="muteButton" type="button" disabled>Microfon: pornit</button>
+        <button id="endButton" type="button" disabled>Încheie</button>
+      </div>
+
+      <div class="transcript" id="transcript" aria-live="polite"></div>
+
+      <form id="mockForm" class="mock-form">
+        <label for="answer">Răspunsul candidatului, doar pentru demo mock</label>
+        <textarea id="answer" rows="4" placeholder="Scrie răspunsul aici. În live vorbești direct în microfon."></textarea>
+        <button type="submit">Trimite răspunsul</button>
+      </form>
+
+      <section id="report" class="report" hidden></section>
+
+      <p class="fineprint">
+        Personaje fictive. Întrebări de antrenament construite pe structura și criteriile publice ale interviului,
+        nu subiecte reale. Evaluarea nu este diagnostic psihologic și nu garantează admiterea.
+      </p>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
