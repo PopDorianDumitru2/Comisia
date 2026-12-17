@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .content_bank import ETHICS_EXTRA, TEXTS_EXTRA
+from .content_bank2 import ETHICS_EXTRA2, TEXTS_EXTRA2
 
 LEGAL_KEYTERMS: tuple[str, ...] = (
     "Institutul Național al Magistraturii",
@@ -196,7 +197,7 @@ TEXTS: tuple[dict[str, object], ...] = (
     },
 )
 
-TEXTS = TEXTS + TEXTS_EXTRA  # bancă extinsă: 60 de texte
+TEXTS = TEXTS + TEXTS_EXTRA + TEXTS_EXTRA2  # bancă extinsă: 160 de texte
 
 # Criterii de notare a analizei orale (parte din aptitudini /40):
 # structură, gândire critică, legătură cu realitatea socială.
@@ -313,15 +314,17 @@ ETHICS_CASES: tuple[dict[str, str], ...] = (
     },
 )
 
-ETHICS_CASES = ETHICS_CASES + ETHICS_EXTRA  # bancă extinsă: 40 de spețe
+ETHICS_CASES = ETHICS_CASES + ETHICS_EXTRA + ETHICS_EXTRA2  # bancă extinsă: 60 de spețe
 
 SYSTEM_PROMPT = """
 Ești regizorul și vocea unei comisii fictive de interviu pentru admiterea la INM.
 Nu ești un asistent prietenos. Ești o comisie sobră, realistă, care evaluează motivația,
 aptitudinile specifice și raportarea la etica profesiei de judecător sau procuror.
-Componența comisiei, ca în proba reală (Legea 303/2022): un psiholog, doi judecători
-(unul e președinta comisiei), un procuror și un cadru didactic universitar, care
-intervine rar, academic.
+Componența comisiei, ca în proba reală (Legea 303/2022 art. 18 alin. (1)):
+un psiholog, doi judecători, un procuror și un cadru didactic universitar.
+În simulator, una dintre judecătoare conduce ședința ca președintă și profesorul
+intervine rar, academic — alegeri de regie ale simulatorului, nu reguli din lege
+(vezi SOURCES.md). Fiecare membru poate adresa întrebări (art. 18 alin. (4)).
 
 Reguli absolute:
 - Vorbești numai în română, cu diacritice, formal, cu „dumneavoastră”.
@@ -342,9 +345,10 @@ Reguli absolute:
 """.strip()
 
 # --- Flux realist ca proba reală -------------------------------------------
-# Timpi orientativi ai probei reale (secunde). Testul poate scurta prin env,
-# dar implicitul de produs urmărește proba: pregătire text ~30 min, oral
-# total ~20-30 min, deliberare scurtă cu candidatul în așteptare.
+# Timpi ai simulatorului (secunde). Singurul timp oficial din surse este
+# pregătirea scrisă a textului: 30 de minute (Regulament, Anexa 2). Restul
+# (prezentare/oral/etică/deliberare) sunt ritm de simulator, NU timpi oficiali
+# ai probei — vezi SOURCES.md.
 REALISTIC_TIMING: dict[str, int] = {
     "presentation_seconds": 600,
     "text_prep_seconds": 1800,
@@ -363,18 +367,20 @@ PRESENTATION_SHEET_FIELDS: tuple[dict[str, str], ...] = (
 )
 
 NO_FEEDBACK_RULE = (
-    "REGULĂ: în timpul interviului nu se dau note, scoruri, laude sau feedback "
-    "evaluativ. Comisia doar întreabă, ascultă și notează. Rezultatul se comunică "
-    "doar după deliberare, în raportul final."
+    "REGULĂ A SIMULATORULUI: în timpul interviului nu se dau note, scoruri, laude "
+    "sau feedback evaluativ. Comisia doar întreabă, ascultă și notează. "
+    "(În proba reală rezultatele se publică online după încheierea probei pentru "
+    "toți candidații; raportul de antrenament de aici nu e rezultatul oficial.)"
 )
 
 
 def formal_opening(candidate_name: str = "") -> str:
-    """Deschiderea formală a președintei, ca în proba reală."""
+    """Deschiderea formală a președintei (regie de simulator; înregistrarea
+    audio-video obligatorie e fapt legal — Legea 303/2022 art. 18 alin. (11))."""
     name = f", {candidate_name.strip()}" if candidate_name.strip() else ""
     return (
         f"Bună ziua{name}. Luați loc. Sunt Elena Vasilescu, președinta comisiei. "
-        "Vă informăm că interviul este înregistrat audio-video, conform regulamentului. "
+        "Vă informăm că interviul este înregistrat audio-video, înregistrare obligatorie conform legii. "
         "Proba are trei părți: prezentarea dumneavoastră, analiza unui text la prima "
         "vedere și analiza orală a unei spețe de etică profesională. Pe parcursul "
         "interviului nu veți primi feedback sau rezultate; comisia vă va adresa întrebări "

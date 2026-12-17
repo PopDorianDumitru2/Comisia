@@ -1,8 +1,10 @@
 # Comisia Live
 
-Simulator live de interviu INM: candidat în browser, comisie fictivă cu cinci membri, ca în proba reală
-(Legea 303/2022: un psiholog, doi judecători — unul e președinta comisiei —,
-un procuror și un cadru didactic universitar care intervine rar, academic),
+Simulator live de interviu INM: candidat în browser, comisie fictivă cu cinci membri,
+în componența din proba reală (Legea 303/2022 art. 18 alin. (1): un psiholog, doi
+judecători, un procuror și un cadru didactic universitar; în simulator una dintre
+judecătoare conduce ca președintă și profesorul intervine rar — regie, vezi
+[SOURCES.md](SOURCES.md) pentru fapte vs regie),
 conversație vocală în română, voci distincte, avatar lip-sync doar pentru membrul activ
 și loopuri video de reacție pentru ceilalți.
 
@@ -444,7 +446,7 @@ gratuite sunt intacte.
 
 ## Flux realist ca proba INM
 
-Ordine strictă, ca în proba reală:
+Ordine strictă, apropiată de proba reală (diferențele declarate în SOURCES.md):
 
 1. **Fișa de prezentare** completată înainte de start; comisia o are în față
    (`context_summary`) și poate întreba din ea / verifica coerența.
@@ -453,7 +455,10 @@ Ordine strictă, ca în proba reală:
 3. **Partea 1 — prezentare/motivație**, apoi tranziție anunțată de președintă.
 4. **Partea 2 — text la prima vedere**: extras, pregătire în scris
    (`COMISIA_TEXT_PREP_SECONDS`; realist 1800 = 30 min, test implicit 600),
-   susținere orală; notițele rămân private până la scorul din backend.
+   susținere orală; notițele (tastate sau fotografiate, `POST /api/notes-photo`,
+   OCR mock marcat) rămân private în simulator până la scorul din backend —
+   în proba reală copiile analizei ajung la comisie la intrarea în sală
+   (SOURCES.md).
 5. **Partea 3 — speță de etică extrasă abia atunci** (`GET /api/ethics-case`),
    necunoscută candidatului (și directorului) înainte de etapă.
 6. **Deliberare**: comisia se retrage, candidatul așteaptă
@@ -461,9 +466,11 @@ Ordine strictă, ca în proba reală:
    se afișează raportul 20/40/40. Nicio notă/feedback în timpul interviului
    (regulă în prompt + director: în deliberare nu se răspunde la întrebări).
 
-Timpi realiști de referință: `REALISTIC_TIMING` în `content.py`
-(prezentare 10 min, pregătire text 30 min, oral text 10 min, etică 10 min,
-deliberare 2 min), expuși în `/api/config`.
+Timpi: `REALISTIC_TIMING` în `content.py`, expuși în `/api/config`. Oficial e
+doar pregătirea scrisă de 30 min; restul e ritm de simulator (SOURCES.md).
+Bănci de antrenament originale: 160 de texte la prima vedere, 60 de spețe de
+etică cu răsturnări. Sala de așteptare din frontend e o scenă CSS/SVG generică
+de instituție juridică, nu interiorul real INM.
 
 Rămâne neverificat live: agentul ElevenLabs respectând deschiderea formală /
 fără-feedback / susținerea neîntreruptă, și comutarea automată a feței la

@@ -179,3 +179,18 @@ textarea {
   background: rgba(20,16,10,.55); color: var(--gold);
   font-size: 12px; letter-spacing: .12em; text-align: center; padding: 8px;
 }
+
+/* Sala de așteptare / intrare (scenă CSS/SVG generică, fără fotografii reale) */
+.waiting-hall { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 24px; margin-bottom: 16px; box-shadow: 0 24px 80px rgba(0,0,0,.45); transition: opacity .6s ease, transform .6s ease; }
+.waiting-scene svg { display: block; width: 100%; height: min(46vh, 460px); }
+.waiting-hall.called { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.waiting-hall.hidden { display: none; }
+.waiting-overlay { position: absolute; left: 18px; bottom: 18px; max-width: 520px; padding: 16px 18px; border-radius: 16px; background: rgba(16,14,11,.82); backdrop-filter: blur(8px); border: 1px solid rgba(201,164,92,.4); }
+.waiting-eyebrow { margin: 0 0 4px; color: var(--gold); letter-spacing: .12em; text-transform: uppercase; font-size: 11px; }
+.waiting-overlay h2 { margin: 0 0 6px; font-family: Georgia, serif; font-size: 30px; }
+.waiting-overlay p { margin: 0 0 8px; color: #e7ddcd; line-height: 1.5; }
+.waiting-ticket { display: flex; align-items: baseline; gap: 10px; margin: 10px 0; padding: 10px 14px; border: 1px dashed rgba(201,164,92,.65); border-radius: 12px; background: rgba(201,164,92,.08); }
+.waiting-ticket strong { font-size: 30px; color: var(--gold); }
+.waiting-note { font-size: 12px; color: var(--muted) !important; }
+@media (max-width: 900px) { .waiting-overlay { left: 10px; right: 10px; bottom: 10px; } .waiting-scene svg { height: 340px; } }
+@media (prefers-reduced-motion: reduce) { .waiting-hall { transition: none; } }

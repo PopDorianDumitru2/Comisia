@@ -66,6 +66,13 @@
         <label for="prepNotes">Notițe de pregătire (teză · argumente · contraargument · concluzie)</label>
         <textarea id="prepNotes" rows="7" style="width:100%;margin-top:6px"
           placeholder="Scrie-ți planul analizei aici. Notițele sunt private: comisia nu le vede în timpul interviului; sunt folosite doar după, la calcularea scorului."></textarea>
+        <div class="photo-notes" style="margin-top:14px">
+          <label for="notesPhotoInput">Sau fotografiază notițele scrise de mână (nu ești obligat să tastezi)</label>
+          <input type="file" id="notesPhotoInput" accept="image/*" capture="environment" style="display:block;margin-top:6px">
+          <img id="notesPhotoPreview" alt="Previzualizare notițe fotografiate" hidden
+               style="max-width:320px;max-height:240px;border-radius:12px;margin-top:10px;border:1px solid var(--line)">
+          <p class="fineprint" id="notesPhotoStatus">Poza merge doar la scor, după interviu — comisia nu o vede în timpul probei, ca analiza scrisă predată după susținerea orală.</p>
+        </div>
         <div class="controls" style="margin-top:10px">
           <button type="button" id="presentBtn">Am terminat — prezint oral</button>
         </div>

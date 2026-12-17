@@ -26,7 +26,7 @@ class Character:
     loop: str
 
 
-# Componența reală (Legea 303/2022): un psiholog, doi judecători,
+# Componența reală (Legea 303/2022 art. 18 alin. (1)): un psiholog, doi judecători,
 # un procuror și un cadru didactic universitar. Președinta e unul dintre judecători.
 CHARACTERS: tuple[Character, ...] = (
     Character(

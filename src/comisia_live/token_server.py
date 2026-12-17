@@ -20,6 +20,8 @@ from .content import (PRESENTATION_SHEET_FIELDS, REALISTIC_TIMING, TEXT_ANALYSIS
                       choose_ethics_case, choose_unseen_text, ethics_case_context,
                       formal_opening, stage_transition, unseen_text_context)
 from .grading import grade_conversations, grade_transcript
+from .notes_photo import (NotesPhotoError, NotesPhotoStore, decode_photo_data_url,
+                          notes_for_scoring)
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -86,6 +88,8 @@ class Handler(BaseHTTPRequestHandler):
     # Plafon de porniri Anam per bilet admis: fiecare pornire consumă minute
     # gratuite Anam + ElevenLabs, deci ruta nu e un robinet deschis.
     anam_starts: dict[str, int] = {}
+    # Pozele notițelor: doar backend/scor după interviu, niciodată comisia.
+    notes_photos = NotesPhotoStore()
     ANAM_MAX_STARTS_PER_TICKET = 40
 
     def do_GET(self) -> None:  # noqa: N802 - API http.server
@@ -174,12 +178,16 @@ class Handler(BaseHTTPRequestHandler):
             "/api/session/release",
             "/api/anam/session-token",
             "/api/report",
+            "/api/notes-photo",
         ):
             self.send_error(404)
             return
-        body = self._read_json()
+        body = self._read_json(max_bytes=12 * 1024 * 1024 if parsed.path == "/api/notes-photo" else 65536)
         if body is None:
             self._json({"error": "JSON invalid"}, status=400)
+            return
+        if parsed.path == "/api/notes-photo":
+            self._notes_photo(body)
             return
         if parsed.path == "/api/report":
             self._report(body)
@@ -202,12 +210,12 @@ class Handler(BaseHTTPRequestHandler):
         released = self.gate.release(ticket)
         self._json({"released": released, **self.gate.snapshot()})
 
-    def _read_json(self) -> dict[str, object] | None:
+    def _read_json(self, max_bytes: int = 65536) -> dict[str, object] | None:
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             return None
-        if length <= 0 or length > 65536:
+        if length <= 0 or length > max_bytes:
             return {} if length == 0 else None
         try:
             data = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -246,6 +254,25 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._json(result)
 
+    def _notes_photo(self, body: dict[str, object]) -> None:
+        """Primește poza notițelor scrise de mână (data URL base64).
+
+        Stocare în memorie, doar pentru scorul de după interviu. Poza și
+        textul OCR nu ajung niciodată în contextul comisiei (context_summary).
+        """
+        try:
+            photo = decode_photo_data_url(
+                str(body.get("image_data_url") or ""),
+                filename=str(body.get("filename") or ""),
+            )
+        except NotesPhotoError as error:
+            self._json({"error": str(error)}, status=400)
+            return
+        self.notes_photos.add(photo)
+        self._json({"ok": True, "notes_photo": photo.public_dict(),
+                    "ocr_status": "mock_placeholder",
+                    "note": "Poza e folosită doar la scor, după interviu; comisia nu o vede."})
+
     def _report(self, body: dict[str, object]) -> None:
         """Raport 20/40/40 calculat în backend din transcript.
 
@@ -264,7 +291,10 @@ class Handler(BaseHTTPRequestHandler):
                 report = grade_conversations(self.settings, conversation_ids)
                 source = "elevenlabs"
             elif transcript:
-                report = grade_transcript(transcript, text_notes=str(body.get("text_notes") or ""))
+                photo = self.notes_photos.get(str(body.get("notes_photo_id") or ""))
+                notes_text, photo_meta = notes_for_scoring(str(body.get("text_notes") or ""), photo)
+                report = grade_transcript(transcript, text_notes=notes_text)
+                report["notes_photo"] = photo_meta
                 source = "frontend_transcript"
             elif conversation_ids:
                 report = grade_conversations(self.settings, conversation_ids)

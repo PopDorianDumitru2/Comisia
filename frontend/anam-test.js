@@ -20,6 +20,7 @@ let config = {};
 let unseenText = null;
 let usedTextIds = [];
 let prepInterval = null;
+let notesPhotoId = null;
 
 function log(text) {
   const line = document.createElement("div");
@@ -140,6 +141,7 @@ async function showReport() {
       ticket_id: gateTicket,
       transcript: anam.transcript.map((l) => ({ role: l.role, message: l.content })),
       text_notes: document.querySelector("#prepNotes")?.value || "",
+      notes_photo_id: notesPhotoId || "",
     }),
   });
   const data = await res.json().catch(() => ({}));
@@ -147,6 +149,7 @@ async function showReport() {
   const r = data.report;
   log(`RAPORT (${data.source}): motivație ${r.motivation}/20 · aptitudini ${r.aptitude}/40 · ` +
       `etică ${r.ethics}/40 · total ${r.total}/100 · notă ${r.grade} · ${r.passed ? "peste pragul 7" : "sub pragul 7"}`);
+  if (r.notes_photo?.received) log(`Poza notițelor: primită, OCR ${r.notes_photo.ocr_status} (folosită doar la scor).`);
   if (r.text_analysis) {
     const t = r.text_analysis;
     log(`Analiza textului: structură ${t.structure}/10 · gândire critică ${t.critical_thinking}/10 · ` +
@@ -157,6 +160,36 @@ async function showReport() {
   (r.exercises || []).forEach((ex) => log(`Exercițiu: ${ex}`));
   statusEl.textContent = "Raport gata";
 }
+
+// --- Poza notițelor: cameră/fișier -> preview -> upload backend (doar scor) ---
+const notesPhotoInput = document.querySelector("#notesPhotoInput");
+const notesPhotoPreview = document.querySelector("#notesPhotoPreview");
+const notesPhotoStatus = document.querySelector("#notesPhotoStatus");
+notesPhotoInput?.addEventListener("change", () => {
+  const file = notesPhotoInput.files?.[0];
+  notesPhotoId = null;
+  if (!file) return;
+  if (!file.type.startsWith("image/")) { notesPhotoStatus.textContent = "Fișierul trebuie să fie o imagine."; return; }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    notesPhotoPreview.src = reader.result;
+    notesPhotoPreview.hidden = false;
+    notesPhotoStatus.textContent = "Încarc poza notițelor…";
+    try {
+      const res = await fetch("/api/notes-photo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image_data_url: reader.result, filename: file.name }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || res.status);
+      notesPhotoId = data.notes_photo.photo_id;
+      notesPhotoStatus.textContent = "Poza notițelor a fost primită. Comisia nu o vede; e folosită doar la scor, după interviu.";
+    } catch (error) {
+      notesPhotoStatus.textContent = `Poza nu a putut fi încărcată: ${error.message}. Poți tasta notițele în schimb.`;
+    }
+  };
+  reader.readAsDataURL(file);
+});
 
 // --- Text la prima vedere: extragere -> pregătire cu cronometru -> oral ---
 const prepBox = document.querySelector("#prepBox");
@@ -184,6 +217,7 @@ async function drawText() {
     `${unseenText.kind} · ${unseenText.title} · teme: ${(data.themes || []).join(", ")} · ` +
     `criterii: ${(data.criteria || []).map((c) => c.label).join(" / ")}`;
   prepNotesEl.value = "";
+  notesPhotoId = null; if (notesPhotoPreview) notesPhotoPreview.hidden = true; if (notesPhotoInput) notesPhotoInput.value = "";
   prepBox.hidden = false;
   prepNotesEl.focus();
   let remaining = data.prep_seconds || config.text_prep_seconds || 600;

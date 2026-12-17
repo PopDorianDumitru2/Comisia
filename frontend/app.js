@@ -22,6 +22,39 @@ const muteButton = document.querySelector("#muteButton");
 const endButton = document.querySelector("#endButton");
 const mockForm = document.querySelector("#mockForm");
 const answerEl = document.querySelector("#answer");
+const waitingHallEl = document.querySelector("#waitingHall");
+const waitingTitleEl = document.querySelector("#waitingTitle");
+const waitingTextEl = document.querySelector("#waitingText");
+const waitingTicketEl = document.querySelector("#waitingTicket");
+const queuePositionEl = document.querySelector("#queuePosition");
+const queueWaitEl = document.querySelector("#queueWait");
+
+// Sala de așteptare: candidatul așteaptă să fie chemat; coada se vede pe
+// bilet, iar la admitere ușa „se deschide” (scena se stinge spre sală).
+function setWaiting(state, position = null, waitSeconds = null) {
+  if (!waitingHallEl) return;
+  if (state === "called") {
+    waitingTitleEl.textContent = "Sunteți chemat în sală";
+    waitingTextEl.textContent = "Poftiți. Comisia vă așteaptă.";
+    waitingTicketEl.hidden = true;
+    waitingHallEl.classList.remove("hidden");
+    window.setTimeout(() => waitingHallEl.classList.add("called"), 60);
+    window.setTimeout(() => waitingHallEl.classList.add("hidden"), 750);
+    return;
+  }
+  waitingHallEl.classList.remove("called", "hidden");
+  if (state === "queued") {
+    waitingTitleEl.textContent = "Așteptați să fiți chemat";
+    waitingTextEl.textContent = "Comisia e ocupată cu alt candidat. Sesiunea lui nu e întreruptă; veți fi chemat când se eliberează sala.";
+    waitingTicketEl.hidden = false;
+    queuePositionEl.textContent = position ?? "—";
+    queueWaitEl.textContent = waitSeconds ? `· așteptare estimată ${formatWait(waitSeconds)}` : "";
+  } else {
+    waitingTitleEl.textContent = "Sala de așteptare";
+    waitingTextEl.textContent = "Așteptați să fiți chemat. Comisia vă va invita în sală când vă vine rândul.";
+    waitingTicketEl.hidden = true;
+  }
+}
 
 let activeId = "presedinte";
 let prewarmId = null;
@@ -193,6 +226,7 @@ function showReport(report) {
 }
 
 function startMock() {
+  setWaiting("called");
   mockStep = 0;
   mockTranscript = [];
   transcriptEl.innerHTML = "";
@@ -291,12 +325,13 @@ async function releaseGate() {
 async function acquireGate() {
   const { data } = await gatePost("/api/session/acquire", { client_id: clientId });
   gateTicket = data.ticket_id;
-  if (data.admitted) return gateTicket;
+  if (data.admitted) { setWaiting("called"); return gateTicket; }
   queued = true;
   liveButton.disabled = true;
   endButton.disabled = false;
   endButton.textContent = "Renunță la coadă";
   const showQueue = (status) => {
+    setWaiting("queued", status.position, status.estimated_wait_seconds);
     statusEl.textContent =
       `Comisia e ocupată. Ești pe locul ${status.position} în coadă, ` +
       `așteptare estimată ${formatWait(status.estimated_wait_seconds)}.`;
@@ -320,6 +355,7 @@ async function acquireGate() {
       } else if (status.admitted) {
         queued = false;
         endButton.textContent = "Încheie";
+        setWaiting("called");
         statusEl.textContent = "E rândul tău. Te conectez…";
         return resolve(gateTicket);
       } else {

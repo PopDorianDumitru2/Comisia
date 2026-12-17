@@ -13,7 +13,7 @@ from comisia_live.content import (
 
 
 def test_text_bank_size_and_no_dupes():
-    assert len(TEXTS) >= 60
+    assert len(TEXTS) >= 150
     ids = [t["id"] for t in TEXTS]
     assert len(ids) == len(set(ids))
     texts = [str(t["text"]).strip().lower() for t in TEXTS]
@@ -31,12 +31,12 @@ def test_text_bank_shape_and_kinds():
 
 
 def test_ethics_bank_size_no_dupes_twists():
-    assert len(ETHICS_CASES) >= 40
+    assert len(ETHICS_CASES) >= 60
     titles = [c["title"] for c in ETHICS_CASES]
     assert len(titles) == len(set(titles))
     bodies = [c["text"].strip().lower() for c in ETHICS_CASES]
     assert len(bodies) == len(set(bodies))
-    assert sum("Răsturnare:" in c["text"] for c in ETHICS_CASES) >= 30
+    assert sum("Răsturnare:" in c["text"] for c in ETHICS_CASES) >= 50
 
 
 def test_draw_excludes_seen():
