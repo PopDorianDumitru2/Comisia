@@ -194,3 +194,23 @@ textarea {
 .waiting-note { font-size: 12px; color: var(--muted) !important; }
 @media (max-width: 900px) { .waiting-overlay { left: 10px; right: 10px; bottom: 10px; } .waiting-scene svg { height: 340px; } }
 @media (prefers-reduced-motion: reduce) { .waiting-hall { transition: none; } }
+
+/* Raport post-interviu: scor, transcript, justificare cu citate */
+.report-disclaimer { border: 1px solid var(--gold); border-radius: 12px; padding: 10px 12px; color: var(--muted); }
+.report-grade { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 14px 0; }
+.report-grade strong { font-size: 56px; font-family: Georgia, serif; }
+.report-grade.passed strong { color: #9fd49f; }
+.report-grade.failed strong { color: #e0a0a0; }
+.member-grades { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.criterion { border-top: 1px solid var(--line); padding: 12px 0; }
+.criterion-head { display: flex; justify-content: space-between; font-size: 18px; }
+.report-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,.08); margin: 8px 0; overflow: hidden; }
+.report-bar span { display: block; height: 100%; background: var(--gold); }
+.evidence { list-style: none; padding: 0; }
+.evidence li { border-left: 3px solid var(--gold); padding: 4px 0 4px 12px; margin: 10px 0; }
+.evidence-risk { border-left-color: #c96a5c !important; }
+.evidence blockquote { margin: 0; font-style: italic; }
+.evidence p { margin: 4px 0 0; color: var(--muted); }
+.stage-marker { margin: 18px 0 8px; color: var(--gold); letter-spacing: .08em; text-transform: uppercase; font-size: 12px; }
+.report-transcript .line { margin: 8px 0; }
+@media (max-width: 900px) { .member-grades { grid-template-columns: repeat(2, 1fr); } }

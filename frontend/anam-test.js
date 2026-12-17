@@ -1,4 +1,5 @@
 import { AnamSeatManager } from "./anam.js";
+import { renderReport } from "./report.js";
 
 // [id, etichetă, asset] — componența reală: psiholog, 2 judecători,
 // procuror, profesor universitar.
@@ -161,7 +162,7 @@ async function showReport() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       ticket_id: gateTicket,
-      transcript: anam.transcript.map((l) => ({ role: l.role, message: l.content })),
+      transcript: anam.transcript.map((l) => ({ role: l.role, message: l.content, member_id: l.member_id || "" })),
       text_notes: document.querySelector("#prepNotes")?.value || "",
       prep_overtime_seconds: prepOvertimeSeconds,
       notes_photo_id: notesPhotoId || "",
@@ -170,18 +171,8 @@ async function showReport() {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) { log(`Raport eșuat: ${data.error || res.status}`); return; }
   const r = data.report;
-  log(`RAPORT (${data.source}): motivație ${r.motivation}/20 · aptitudini ${r.aptitude}/40 · ` +
-      `etică ${r.ethics}/40 · total ${r.total}/100 · notă ${r.grade} · ${r.passed ? "peste pragul 7" : "sub pragul 7"}`);
-  if (r.notes_photo?.received) log(`Poza notițelor: primită, OCR ${r.notes_photo.ocr_status} (analiza scrisă predată comisiei la intrare).`);
-  if (r.member_grades) log(`Note membri: ${Object.entries(r.member_grades).map(([m, g]) => `${m} ${g}`).join(" · ")} — nota finală e media celor cinci.`);
-  if (r.text_analysis) {
-    const t = r.text_analysis;
-    log(`Analiza textului: structură ${t.structure}/10 · gândire critică ${t.critical_thinking}/10 · ` +
-        `realitate socială ${t.social_reality}/10 · total ${t.total}/${t.max}`);
-    (t.feedback || []).forEach((f) => log(`Text: ${f}`));
-  }
-  (r.risks || []).forEach((risk) => log(`Risc: ${risk}`));
-  (r.exercises || []).forEach((ex) => log(`Exercițiu: ${ex}`));
+  renderReport(document.querySelector("#report"), r);
+  log(`RAPORT (${data.source}): notă ${r.grade} · ${r.passed ? "peste pragul 7" : "sub pragul 7"} — vezi ecranul de raport mai jos (scor, transcript, justificare).`);
   statusEl.textContent = "Raport gata";
 }
 

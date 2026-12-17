@@ -41,7 +41,7 @@ def test_normalize_both_formats():
         {"role": "agent", "message": ""},
         "junk",
     ])
-    assert entries == [{"role": "user", "message": "a"}, {"role": "agent", "message": "b"}]
+    assert [(e["role"], e["message"]) for e in entries] == [("user", "a"), ("agent", "b")]
 
 
 def test_grade_transcript_20_40_40():

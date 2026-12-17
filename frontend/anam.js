@@ -243,7 +243,7 @@ export class AnamSeatManager {
     client.addListener(AnamEvent.MESSAGE_STREAM_EVENT_RECEIVED, (evt) => {
       const last = this.transcript[this.transcript.length - 1];
       if (last && last.id === evt.id) last.content += evt.content;
-      else this.transcript.push({ id: evt.id, role: evt.role, content: evt.content });
+      else this.transcript.push({ id: evt.id, role: evt.role, content: evt.content, member_id: evt.role === "user" ? "" : (this.currentMember || "") });
       this.onTranscript(evt);
     });
     client.addListener(AnamEvent.CONNECTION_CLOSED, (reason, details) => {

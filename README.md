@@ -465,8 +465,15 @@ Ordine ca în metodologia oficială (diferențele rămase, declarate în SOURCES
    din text, din analiza scrisă și din prezentare.
 7. **Partea 3 — speță de etică citită de comisie** (`GET /api/ethics-case`).
 8. **Deliberare** (simulator: așteptare + raport imediat; în probă
-   rezultatele se publică online): raport 20/40/40, nota finală = media
-   aritmetică a notelor estimate ale celor 5 membri, admis de la 7.
+   rezultatele se publică online), apoi **ecranul de raport**: nota finală =
+   media aritmetică a notelor estimate ale celor 5 membri (afișate individual),
+   admis/respins față de pragul 7, defalcare 20/40/40, **transcriptul complet**
+   al conversației cu marcaje de etapă și **justificare per criteriu** cu citate
+   exacte din răspunsurile candidatului (puncte tari, riscuri, exerciții).
+   Etichetat explicit: estimare euristică de antrenament, nu rezultat oficial.
+   Backend: `rationale` + `transcript` + `members` în răspunsul `/api/report`
+   (transcriptul real ElevenLabs/frontend, nu întrebările de rezervă);
+   frontend: `frontend/report.js`, folosit de sala principală și pagina Anam.
 
 Timpi: `REALISTIC_TIMING` în `content.py`, expuși în `/api/config`. Oficial e
 doar pregătirea scrisă de 30 min; restul e ritm de simulator (SOURCES.md).

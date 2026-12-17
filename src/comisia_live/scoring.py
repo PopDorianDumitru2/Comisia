@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .characters import BY_ID
 from .director import Director, Stage, normalize
 
 
@@ -28,6 +29,18 @@ class ScoreReport:
     # (ponderi diferite pe criterii), nu grila oficială a comisiei.
     member_grades: dict[str, float] = field(default_factory=dict)
     grade_method: str = ""
+    # Raport post-interviu (după deliberare): de ce scorul ăsta, cu citate
+    # exacte din răspunsurile candidatului + transcriptul complet pe etape.
+    # Estimare euristică de antrenament, NU rezultat oficial.
+    rationale: tuple[dict[str, object], ...] = ()
+    transcript: tuple[dict[str, object], ...] = ()
+    members: tuple[dict[str, object], ...] = ()
+    pass_threshold: float = 7.0
+    disclaimer: str = (
+        "Estimare euristică de antrenament, calculată din transcript pe "
+        "criteriile publice 20/40/40. Nu este rezultatul oficial al "
+        "interviului și nu garantează admiterea."
+    )
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -45,6 +58,12 @@ class ScoreReport:
             "text_analysis": self.text_analysis,
             "member_grades": self.member_grades,
             "grade_method": self.grade_method,
+            "members": [dict(m) for m in self.members],
+            "pass_threshold": self.pass_threshold,
+            "passed_label": "Peste pragul de admitere (7)" if self.passed else "Sub pragul de admitere (7)",
+            "rationale": [dict(r) for r in self.rationale],
+            "transcript": [dict(t) for t in self.transcript],
+            "disclaimer": self.disclaimer,
         }
 
 
@@ -111,6 +130,161 @@ def member_grades(motivation: int, aptitude: int, ethics: int) -> dict[str, floa
         weighted = wm * (motivation / 20) + wa * (aptitude / 40) + we * (ethics / 40)
         grades[member] = _truncate_2(max(1.0, min(10.0, weighted * 10)))
     return grades
+
+
+STAGE_LABELS = {
+    Stage.PREP: "Sala de așteptare — pregătire scrisă",
+    Stage.PRESENTATION: "Partea 1 — Prezentare și motivație",
+    Stage.TEXT: "Partea 2 — Text la prima vedere",
+    Stage.ETHICS: "Partea 3 — Speță de etică profesională",
+    Stage.DELIBERATION: "Deliberare",
+    Stage.DONE: "Încheiere",
+}
+
+
+def transcript_from_director(director: Director) -> tuple[dict[str, object], ...]:
+    """Transcript complet din turele sesiunii, cu marcaje de etapă."""
+    entries: list[dict[str, object]] = []
+    candidate_turn = 0
+    for index, turn in enumerate(director.turns):
+        if turn.speaker == "candidate":
+            candidate_turn += 1
+            speaker, name, role = "candidate", "Candidat", "Candidat"
+        else:
+            character = BY_ID.get(turn.speaker)
+            speaker = turn.speaker
+            name = character.name if character else "Comisia"
+            role = character.role if character else "Comisie"
+        entries.append({
+            "index": index,
+            "speaker": speaker,
+            "speaker_name": name,
+            "speaker_role": role,
+            "stage": turn.stage.value,
+            "stage_label": STAGE_LABELS.get(turn.stage, turn.stage.value),
+            "text": turn.text,
+            "candidate_turn": candidate_turn if turn.speaker == "candidate" else None,
+        })
+    return tuple(entries)
+
+
+def _quote_sentence(text: str, marker: str) -> str:
+    """Fraza exactă a candidatului care conține markerul (normalizat)."""
+    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+        if marker in normalize(sentence):
+            return sentence.strip()
+    return text.strip()
+
+
+def _evidence(director: Director, stages: tuple[Stage, ...],
+              markers: tuple[str, ...], kind: str, note: str,
+              limit: int = 3) -> list[dict[str, object]]:
+    """Dovezi citate exact din răspunsurile candidatului, pe etape."""
+    found: list[dict[str, object]] = []
+    candidate_turn = 0
+    transcript_index = {id(turn): i for i, turn in enumerate(director.turns)}
+    for turn in director.turns:
+        if turn.speaker != "candidate":
+            continue
+        candidate_turn += 1
+        if stages and turn.stage not in stages:
+            continue
+        normalized = normalize(turn.text)
+        for marker in markers:
+            if marker in normalized:
+                found.append({
+                    "kind": kind,
+                    "quote": _quote_sentence(turn.text, marker),
+                    "stage": turn.stage.value,
+                    "stage_label": STAGE_LABELS.get(turn.stage, turn.stage.value),
+                    "turn_index": transcript_index[id(turn)],
+                    "candidate_turn": candidate_turn,
+                    "note": note,
+                })
+                break
+        if len(found) >= limit:
+            break
+    return found
+
+
+def build_rationale(director: Director, motivation: int, aptitude: int,
+                    ethics: int, concepts_used: list[str],
+                    red_flag_count: int) -> tuple[dict[str, object], ...]:
+    """De ce scorul ăsta, per criteriu, legat de momente din transcript."""
+    pres, text, eth = (Stage.PRESENTATION,), (Stage.TEXT,), (Stage.ETHICS,)
+    motivation_ev = (
+        _evidence(director, pres, ("experienta", "am invatat", "concret", "responsabilitate",
+                                   "interes general", "serviciu public"),
+                  "strength", "Motivație concretă, legată de profesie, nu doar declarație generală.")
+        + _evidence(director, pres, ("departe de casa", "volum", "dosare", "primii ani", "repartizare"),
+                    "strength", "Realism privind primii ani: repartizare, volum, distanță de casă.")
+        + _evidence(director, pres, ("salariul mare", "prestigiul", "statutul"),
+                    "risk", "Motivație extrinsecă (salariu/prestigiu/statut) — comisia o penalizează.")
+        + _evidence(director, pres, ("imi place dreptatea", "visul meu", "de mic"),
+                    "risk", "Formulare clișeistică, fără exemplu concret în spate.")
+    )
+    aptitude_ev = (
+        _evidence(director, text, ("teza", "argument", "contraargument", "concluzie",
+                                   "pe de o parte", "pe de alta parte"),
+                  "strength", "Structură de analiză: teză, argument, contraargument, concluzie.")
+        + _evidence(director, text, ("realitate sociala", "incredere", "omul care pierde", "sala de judecata"),
+                    "strength", "Legătură cu realitatea socială și cu sala de judecată.")
+    )
+    if not aptitude_ev:
+        aptitude_ev = _evidence(director, text, ("",), "risk",
+                                "Analiza orală nu arată structură explicită (teză/contraargument/concluzie).", limit=1) \
+            if any(t.speaker == "candidate" and t.stage == Stage.TEXT for t in director.turns) else []
+    ethics_ev = (
+        _evidence(director, eth, tuple(m for markers in ETHICS_CONCEPTS.values() for m in markers),
+                  "strength", "Numește valori/reguli deontologice aplicabile speței.")
+        + _evidence(director, eth, CONCRETE_STEPS,
+                    "strength", "Măsuri concrete, nu doar intenție morală.")
+        + _evidence(director, eth, RED_FLAGS,
+                    "risk", "Semnal de alarmă etic: ajutor informal, avantaj sau comentariu public.")
+    )
+    for contradiction in director.contradictions:
+        ethics_ev.append({
+            "kind": "risk",
+            "quote": contradiction.second,
+            "stage": Stage.ETHICS.value,
+            "stage_label": STAGE_LABELS[Stage.ETHICS],
+            "turn_index": None,
+            "candidate_turn": None,
+            "note": f"Contradicție cu afirmația anterioară: „{contradiction.first}”",
+        })
+    def dedupe(evidence):
+        seen, out = set(), []
+        for item in evidence:
+            key = (item["kind"], item["quote"])
+            if key not in seen:
+                seen.add(key); out.append(item)
+        return out
+    motivation_ev, aptitude_ev, ethics_ev = dedupe(motivation_ev), dedupe(aptitude_ev), dedupe(ethics_ev)
+    missing = [c for c in ETHICS_CONCEPTS if c not in concepts_used]
+    return (
+        {
+            "criterion": "motivation", "label": "Motivație", "score": motivation, "max": 20,
+            "summary": ("Motivație concretă și realistă." if motivation >= 14
+                        else "Motivația rămâne generală sau extrinsecă; lipsesc exemplele concrete."),
+            "evidence": motivation_ev,
+        },
+        {
+            "criterion": "aptitude", "label": "Aptitudini specifice", "score": aptitude, "max": 40,
+            "summary": ("Argumentare structurată, cu contraargument și ancorare socială." if aptitude >= 28
+                        else "Analiza are nevoie de teză, contraargument și concluzie mai clare."),
+            "evidence": aptitude_ev,
+        },
+        {
+            "criterion": "ethics", "label": "Etică profesională", "score": ethics, "max": 40,
+            "summary": ("Raționament etic cu valori numite și măsuri concrete." if ethics >= 28
+                        else "Lipsesc măsuri concrete sau apar semnale de alarmă.")
+                       + (f" Concepte neatinse: {', '.join(missing)}." if missing else ""),
+            "evidence": ethics_ev,
+            "concepts_used": list(concepts_used),
+            "concepts_missing": missing,
+            "red_flags": red_flag_count,
+        },
+    )
 
 
 def score_director(director: Director) -> ScoreReport:
@@ -222,6 +396,13 @@ def score_director(director: Director) -> ScoreReport:
         grade_method=(
             "media aritmetică a notelor celor 5 membri (estimare euristică de "
             "antrenament pe criteriile oficiale 20/40/40; admis de la 7)"
+        ),
+        rationale=build_rationale(director, motivation_i, aptitude_i, ethics_i,
+                                  concepts_used, red_flag_count),
+        transcript=transcript_from_director(director),
+        members=tuple(
+            {"id": mid, "name": BY_ID[mid].name, "role": BY_ID[mid].role, "grade": grade}
+            for mid, grade in grades.items()
         ),
         text_analysis=analyze_text_analysis(
             " ".join(by_stage[Stage.TEXT]) or " ".join(director.candidate_texts()),

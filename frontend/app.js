@@ -1,4 +1,5 @@
 import { AnamSeatManager } from "./anam.js";
+import { renderReport } from "./report.js";
 
 // Componența reală (Legea 303/2022): psiholog, doi judecători (președinta
 // e unul dintre ei, la centru), procuror, cadru didactic universitar.
@@ -210,20 +211,7 @@ function addLine(speaker, text, kind = "") {
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
 
-function showReport(report) {
-  reportEl.hidden = false;
-  reportEl.innerHTML = `
-    <h2>Raport de antrenament</h2>
-    <div class="scores">
-      <div class="score"><span>Motivație</span><strong>${report.motivation}/20</strong></div>
-      <div class="score"><span>Aptitudini</span><strong>${report.aptitude}/40</strong></div>
-      <div class="score"><span>Etica</span><strong>${report.ethics}/40</strong></div>
-      <div class="score"><span>Total</span><strong>${report.total}/100</strong><span>Notă ${report.grade}</span></div>
-    </div>
-    <h3>Riscuri</h3><ul>${(report.risks || []).map((item) => `<li>${item}</li>`).join("")}</ul>
-    <h3>Exerciții</h3><ul>${(report.exercises || []).map((item) => `<li>${item}</li>`).join("")}</ul>
-  `;
-}
+function showReport(report) { renderReport(reportEl, report); }
 
 function startMock() {
   setWaiting("called");
@@ -236,7 +224,7 @@ function startMock() {
   setActive(id, stage, MOCK_SCRIPT[mockStep + 1]?.[0]);
   anam.switchTo(id);
   const member = memberById(id);
-  mockTranscript.push({ role: "agent", message: question });
+  mockTranscript.push({ role: "agent", message: question, member_id: id });
   addLine(`${member.name} · ${member.role}`, question, "active-speaker");
   answerEl.focus();
 }
@@ -269,7 +257,7 @@ mockForm.addEventListener("submit", (event) => {
   setActive(id, stage, MOCK_SCRIPT[mockStep + 1]?.[0]);
   anam.switchTo(id);
   const member = memberById(id);
-  mockTranscript.push({ role: "agent", message: question });
+  mockTranscript.push({ role: "agent", message: question, member_id: id });
   window.setTimeout(() => addLine(`${member.name} · ${member.role}`, question, "active-speaker"), 450);
 });
 
