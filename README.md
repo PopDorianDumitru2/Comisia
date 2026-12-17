@@ -1,6 +1,8 @@
 # Comisia Live
 
-Simulator live de interviu INM: candidat în browser, comisie fictivă cu șase membri,
+Simulator live de interviu INM: candidat în browser, comisie fictivă cu cinci membri, ca în proba reală
+(Legea 303/2022: un psiholog, doi judecători — unul e președinta comisiei —,
+un procuror și un cadru didactic universitar care intervine rar, academic),
 conversație vocală în română, voci distincte, avatar lip-sync doar pentru membrul activ
 și loopuri video de reacție pentru ceilalți.
 
@@ -21,10 +23,10 @@ LiveKit room
   │    ├─ ElevenLabs TTS streaming, română, voce diferită per membru
   │    └─ Simli AvatarSession doar pentru membrul activ, dacă e activat
   │
-  └─ Frontend: 6 loopuri video + slot pentru avatarul live + raport
+  └─ Frontend: 5 loopuri video + slot pentru avatarul live + raport
 ```
 
-Ideea centrală: **un singur creier, șase personaje**. Directorul din
+Ideea centrală: **un singur creier, cinci personaje**. Directorul din
 `src/comisia_live/director.py` decide etapa oficială, membrul care întreabă și intenția.
 LLM-ul nu conduce singur interviul; primește instrucțiunea directorului și formulează replica.
 
@@ -48,7 +50,7 @@ comisia-live/
   src/comisia_live/
     agent.py          # LiveKit Agents + Deepgram + LLM + ElevenLabs + Simli
     budget.py         # limită dură de cost Simli: contor, refuz, oprire forțată
-    characters.py     # cei 6 membri, personalități, voci, face ID-uri, asseturi
+    characters.py     # cei 5 membri, personalități, voci, face ID-uri, asseturi
     config.py         # variabile de mediu și validare live
     content.py        # prompt, întrebări, texte, spețe, keyterms juridici
     director.py       # regizor determinist, etape, contradicții
@@ -303,8 +305,8 @@ dacă latența și calitatea vocii sunt la nivel premium.
 ## Ce lipsește pentru live real
 
 - conturi și chei: LiveKit, Deepgram, ElevenLabs, LLM, opțional Simli;
-- șase voci românești fictive în ElevenLabs, potrivite cu vârsta și rolul fiecărui membru;
-- șase face ID-uri Simli create din portretele fictive;
+- cinci voci românești fictive în ElevenLabs, potrivite cu vârsta și rolul fiecărui membru;
+- cinci face ID-uri Simli create din portretele fictive;
 - test real de latență cap-coadă: endpointing, primul token LLM, primul audio TTS,
   primul frame Simli, întreruperi și ecou;
 - autentificare înainte de expunere publică; limitarea de cost e rezolvată
@@ -361,7 +363,7 @@ se cară între sesiuni ca `dynamicVariables.context_summary`: rezumat
 structurat anti-repetare (întrebări deja puse, max 15 + afirmații ale
 candidatului, max 10, deduplicate, plafonat la 4000 de caractere), construit
 în `frontend/anam.js` din evenimentele SDK și trimis la mintarea tokenului
-următor. Toți cei șase agenți au acum în prompt blocul „REGULI
+următor. Toți cei cinci agenți au acum în prompt blocul „REGULI
 ANTI-REPETARE” cu `{{context_summary}}`: nu repeta întrebări nici
 reformulate, teme acoperite, follow-up pe cuvintele exacte ale candidatului,
 o întrebare scurtă o dată, unghi variat. Dynamic variables se coc în token

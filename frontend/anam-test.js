@@ -1,12 +1,13 @@
 import { AnamSeatManager } from "./anam.js";
 
+// [id, etichetă, asset] — componența reală: psiholog, 2 judecători,
+// procuror, profesor universitar.
 const MEMBERS = [
-  ["psiholog", "Ana Enache · Psiholog"],
-  ["procuror", "Andrei Petrescu · Procuror"],
-  ["presedinte", "Elena Vasilescu · Președinte"],
-  ["judecator-penal", "Mihai Dumitrescu · Penal"],
-  ["judecator-civil", "Mara Ionescu · Civil"],
-  ["membru-tacut", "Victor Stan · Tacut"],
+  ["psiholog", "Ana Enache · Psiholog", "psiholog"],
+  ["judecator-civil", "Mara Ionescu · Judecător", "judecator-civil"],
+  ["presedinte", "Elena Vasilescu · Judecător, președinte", "presedinte"],
+  ["procuror", "Andrei Petrescu · Procuror", "procuror"],
+  ["profesor", "Victor Stan · Profesor universitar", "membru-tacut"],
 ];
 
 const seatsEl = document.querySelector("#seats");
@@ -29,9 +30,9 @@ function log(text) {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
-seatsEl.innerHTML = MEMBERS.map(([id, label]) => `
+seatsEl.innerHTML = MEMBERS.map(([id, label, asset]) => `
   <article class="seat" data-seat="${id}">
-    <img class="loop-img" src="assets/${id}.jpg" alt="${label}" />
+    <img class="loop-img" src="assets/${asset}.jpg" alt="${label}" />
     <div class="avatar-slot"></div>
     <span class="tag">${label}</span>
   </article>`).join("");

@@ -1,12 +1,13 @@
 import { AnamSeatManager } from "./anam.js";
 
+// Componența reală (Legea 303/2022): psiholog, doi judecători (președinta
+// e unul dintre ei, la centru), procuror, cadru didactic universitar.
 const MEMBERS = [
-  { id: "psiholog", name: "Ana Enache", role: "Psiholog", pan: -0.82 },
-  { id: "judecator-penal", name: "Mihai Dumitrescu", role: "Judecător penal", pan: -0.5 },
-  { id: "presedinte", name: "Elena Vasilescu", role: "Președinta comisiei", pan: -0.16 },
-  { id: "procuror", name: "Andrei Petrescu", role: "Procuror", pan: 0.18 },
-  { id: "judecator-civil", name: "Mara Ionescu", role: "Judecător civil", pan: 0.52 },
-  { id: "membru-tacut", name: "Victor Stan", role: "Profesor universitar", pan: 0.84 },
+  { id: "psiholog", name: "Ana Enache", role: "Psiholog", pan: -0.8, asset: "psiholog" },
+  { id: "judecator-civil", name: "Mara Ionescu", role: "Judecător", pan: -0.4, asset: "judecator-civil" },
+  { id: "presedinte", name: "Elena Vasilescu", role: "Judecător, președinta comisiei", pan: 0, asset: "presedinte" },
+  { id: "procuror", name: "Andrei Petrescu", role: "Procuror", pan: 0.4, asset: "procuror" },
+  { id: "profesor", name: "Victor Stan", role: "Profesor universitar", pan: 0.8, asset: "membru-tacut" },
 ];
 
 const membersEl = document.querySelector("#members");
@@ -52,23 +53,23 @@ const MOCK_SCRIPT = [
   ["judecator-civil", "prezentare", "Ce defect personal ar putea să vă afecteze în sală și cum îl țineți sub control?"],
   ["presedinte", "text", "Trecem la textul la prima vedere. Care este teza și unde este punctul slab al argumentului?"],
   ["judecator-civil", "text", "Formulați contraargumentul cel mai puternic împotriva propriei concluzii."],
-  ["membru-tacut", "text", "Ce înseamnă această idee pentru omul care pierde procesul?"],
-  ["judecator-penal", "etica", "O rudă vă cere un sfat despre un dosar aflat pe rolul instanței dumneavoastră. Ce faceți, concret?"],
+  ["profesor", "text", "Ce înseamnă această idee pentru omul care pierde procesul?"],
+  ["judecator-civil", "etica", "O rudă vă cere un sfat despre un dosar aflat pe rolul instanței dumneavoastră. Ce faceți, concret?"],
   ["procuror", "etica", "Chiar dacă intenția e bună, ce aparență creați în exterior?"],
   ["presedinte", "etica", "Care este măsura procedurală pe care o luați, nu doar intenția morală?"],
 ];
 
 function memberById(id) {
-  return MEMBERS.find((member) => member.id === id) || MEMBERS[2];
+  return MEMBERS.find((member) => member.id === id) || MEMBERS.find((m) => m.id === "presedinte");
 }
 
 function renderMembers() {
   membersEl.innerHTML = MEMBERS.map((member) => `
     <article class="member" data-member="${member.id}">
-      <img class="poster" src="assets/${member.id}.jpg" alt="${member.name}, ${member.role}" />
-      <video class="loop" src="assets/loops/${member.id}.mp4" poster="assets/${member.id}.jpg"
+      <img class="poster" src="assets/${member.asset}.jpg" alt="${member.name}, ${member.role}" />
+      <video class="loop" src="assets/loops/${member.asset}.mp4" poster="assets/${member.asset}.jpg"
         autoplay muted loop playsinline preload="metadata"></video>
-      <img class="neutral-poster" src="assets/${member.id}.jpg" alt="" aria-hidden="true" />
+      <img class="neutral-poster" src="assets/${member.asset}.jpg" alt="" aria-hidden="true" />
       <div class="avatar-slot" aria-hidden="true"></div>
       <div class="state">ascultă</div>
       <div class="member-label"><strong>${member.name}</strong><span>${member.role}</span></div>
@@ -219,7 +220,7 @@ mockForm.addEventListener("submit", (event) => {
   if (mockStep >= MOCK_SCRIPT.length) {
     anam.stop();
     setActive("presedinte", "final");
-    addLine("Elena Vasilescu · Președinta comisiei", "Interviul s-a încheiat. Vă mulțumim.", "active-speaker");
+    addLine("Elena Vasilescu · Judecător, președinta comisiei", "Interviul s-a încheiat. Vă mulțumim.", "active-speaker");
     fetch("/api/report", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

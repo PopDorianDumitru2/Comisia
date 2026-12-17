@@ -160,11 +160,10 @@ def test_http_endpoints_and_token_blocked_while_queued(monkeypatch):
         monkeypatch.setenv(key, value)
     for voice in (
         "ELEVEN_VOICE_PSIHOLOG",
-        "ELEVEN_VOICE_JUDECATOR_PENAL",
         "ELEVEN_VOICE_PRESEDINTE",
         "ELEVEN_VOICE_PROCUROR",
         "ELEVEN_VOICE_JUDECATOR_CIVIL",
-        "ELEVEN_VOICE_MEMBRU_TACUT",
+        "ELEVEN_VOICE_PROFESOR",
     ):
         monkeypatch.setenv(voice, "v")
     monkeypatch.setenv("SIMLI_ENABLED", "0")

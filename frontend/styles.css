@@ -29,7 +29,7 @@ h1 { margin: 0; font-family: Georgia, serif; font-size: clamp(38px, 6vw, 72px); 
   background: #241b12 url("assets/comisia-grup.webp") center / cover;
   box-shadow: 0 24px 80px rgba(0,0,0,.45);
 }
-.members { display: grid; grid-template-columns: repeat(6, 1fr); min-height: min(58vh, 620px); }
+.members { display: grid; grid-template-columns: repeat(5, 1fr); min-height: min(58vh, 620px); }
 .member {
   position: relative;
   min-width: 0;
@@ -166,8 +166,8 @@ textarea {
 .fineprint { color: var(--muted); line-height: 1.5; font-size: 13px; }
 @media (max-width: 900px) {
   .shell { padding: 12px; }
-  .members { grid-template-columns: repeat(3, 1fr); min-height: 620px; }
-  .member:nth-child(3) { border-right: 0; }
+  .members { grid-template-columns: repeat(5, 1fr); min-height: 420px; }
+  .member-label span { display: none; }
   .member-label strong { font-size: 12px; }
   .member-label span { font-size: 11px; }
   .candidate-note, .topbar { align-items: start; flex-direction: column; }

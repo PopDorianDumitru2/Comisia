@@ -7,7 +7,6 @@
   ],
   "created": {
     "ana_enache_old_panel": "",
-    "mihai_dumitrescu_old_panel": "",
     "procuror_new_panel_test": "",
     "psiholog_new_panel_test": ""
   },
@@ -25,10 +24,6 @@
     {
       "image": "workspace/comisia-assets/anam/new-membru-tacut.jpg",
       "name": "Victor Stan"
-    },
-    {
-      "image": "workspace/comisia-assets/anam/new-judecator-penal.jpg",
-      "name": "Mihai Dumitrescu"
     }
   ],
   "plan": "free",

@@ -200,7 +200,7 @@ class Director:
         red_flags = [s for s in signals if s in RED_FLAG_PATTERNS]
         if red_flags and self.stage == Stage.ETHICS and not self._should_advance_stage():
             return self._decision(
-                "judecator-penal",
+                "judecator-civil",
                 "semnal_etic",
                 "Presează semnalul etic de alarmă. Cere măsuri concrete: refuz, abținere, informare, consemnare, comunicare.",
                 "Concret, ce faceți în primele zece minute? Nu principii generale. Pașii, în ordine.",
@@ -295,7 +295,7 @@ class Director:
             angles = tuple(str(f) for f in self.text_case.get("follow_ups", ()))
             prompts = (
                 ("judecator-civil", angles[0] if angles else "Care este contraargumentul cel mai puternic împotriva tezei pe care ați formulat-o?"),
-                ("membru-tacut", angles[1] if len(angles) > 1 else "Ce înseamnă, concret, această idee într-o sală de judecată, pentru omul care pierde?"),
+                ("profesor", angles[1] if len(angles) > 1 else "Ce înseamnă, concret, această idee într-o sală de judecată, pentru omul care pierde?"),
                 ("presedinte", "Formulați concluzia în două fraze. Fără generalități."),
             )
             character, question = prompts[min(self.stage_candidate_turns - 1, len(prompts) - 1)]
@@ -309,7 +309,7 @@ class Director:
         if self.stage == Stage.ETHICS:
             prompts = (
                 ("procuror", "Cine este afectat de decizia dumneavoastră și ce aparență creați în exterior, chiar dacă intenția e bună?"),
-                ("judecator-penal", "Ce regulă concretă vă guvernează conduita aici: independență, imparțialitate, integritate, confidențialitate sau rezervă?"),
+                ("profesor", "Ce regulă concretă vă guvernează conduita aici: independență, imparțialitate, integritate, confidențialitate sau rezervă?"),
                 ("presedinte", "Care este măsura administrativă sau procedurală pe care o luați, nu doar intenția morală?"),
             )
             character, question = prompts[min(self.stage_candidate_turns - 1, len(prompts) - 1)]
@@ -422,8 +422,8 @@ class Director:
             return opener if opener != current_id else "procuror"
         rotation = {
             Stage.PRESENTATION: ("psiholog", "procuror", "judecator-civil", "presedinte"),
-            Stage.TEXT: ("judecator-civil", "membru-tacut", "presedinte"),
-            Stage.ETHICS: ("procuror", "judecator-penal", "presedinte"),
+            Stage.TEXT: ("judecator-civil", "profesor", "presedinte"),
+            Stage.ETHICS: ("procuror", "profesor", "presedinte"),
         }[self.stage]
         index = rotation.index(current_id) if current_id in rotation else -1
         return rotation[(index + 1) % len(rotation)]
