@@ -88,7 +88,8 @@ class Handler(BaseHTTPRequestHandler):
     # Plafon de porniri Anam per bilet admis: fiecare pornire consumă minute
     # gratuite Anam + ElevenLabs, deci ruta nu e un robinet deschis.
     anam_starts: dict[str, int] = {}
-    # Pozele notițelor: doar backend/scor după interviu, niciodată comisia.
+    # Pozele notițelor din pregătirea în sala de așteptare; analiza scrisă
+    # ajunge la comisie în copii la intrarea în sală (metodologia oficială).
     notes_photos = NotesPhotoStore()
     ANAM_MAX_STARTS_PER_TICKET = 40
 
@@ -149,6 +150,8 @@ class Handler(BaseHTTPRequestHandler):
             rng = random.Random(int(seed_raw)) if seed_raw.isdigit() else random.Random()
             case = choose_unseen_text(rng, exclude)
             self._json({
+                "phase": "waiting_room",  # pregătire înainte de intrare, fără gate
+                "gate_required": False,
                 "prep_seconds": self.settings.text_prep_seconds,
                 "text": {k: case[k] for k in ("id", "kind", "title", "text")},
                 "themes": list(case.get("themes", ())),
@@ -255,10 +258,11 @@ class Handler(BaseHTTPRequestHandler):
         self._json(result)
 
     def _notes_photo(self, body: dict[str, object]) -> None:
-        """Primește poza notițelor scrise de mână (data URL base64).
-
-        Stocare în memorie, doar pentru scorul de după interviu. Poza și
-        textul OCR nu ajung niciodată în contextul comisiei (context_summary).
+        """Primește poza notițelor scrise de mână (data URL base64), din
+        pregătirea în sala de așteptare. Stocare în memorie. La intrarea în
+        sală, analiza scrisă (OCR real când există + notițe tastate) se predă
+        comisiei în copii, ca în proba reală; înainte de intrare nu ajunge
+        la comisie. OCR-ul mock nu inventează text (ocr_text gol).
         """
         try:
             photo = decode_photo_data_url(
@@ -270,8 +274,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.notes_photos.add(photo)
         self._json({"ok": True, "notes_photo": photo.public_dict(),
-                    "ocr_status": "mock_placeholder",
-                    "note": "Poza e folosită doar la scor, după interviu; comisia nu o vede."})
+                    "ocr_status": "mock_placeholder", "ocr_text": "",
+                    "note": "La intrarea în sală, copiile analizei scrise ajung la comisie, ca în proba reală."})
 
     def _report(self, body: dict[str, object]) -> None:
         """Raport 20/40/40 calculat în backend din transcript.
@@ -295,6 +299,12 @@ class Handler(BaseHTTPRequestHandler):
                 notes_text, photo_meta = notes_for_scoring(str(body.get("text_notes") or ""), photo)
                 report = grade_transcript(transcript, text_notes=notes_text)
                 report["notes_photo"] = photo_meta
+                # Depășirea timpului oficial de pregătire (30 min), marcată,
+                # fără mutare forțată în coadă la expirare.
+                try:
+                    report["prep_overtime_seconds"] = max(0, int(body.get("prep_overtime_seconds") or 0))
+                except (TypeError, ValueError):
+                    report["prep_overtime_seconds"] = 0
                 source = "frontend_transcript"
             elif conversation_ids:
                 report = grade_conversations(self.settings, conversation_ids)

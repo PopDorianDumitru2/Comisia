@@ -31,18 +31,30 @@ def test_random_selection_avoids_excluded():
 
 
 def test_prep_then_oral_flow_and_context():
+    # Flux oficial: pregătire în sala de așteptare (fără gate), coadă la
+    # decizia candidatului, intrare cu copiile analizei scrise la comisie.
     director = Director(seed=7)
-    director.opening()
-    prep = director.start_text_prep(600)
-    assert prep["prep_seconds"] == 600
+    prep = director.start_text_prep()
+    assert prep["prep_seconds"] == 1800  # limita oficială: 30 de minute
+    assert prep["phase"] == "waiting_room" and prep["gate_required"] is False
     assert prep["text"]["text"] == director.text_case["text"]
-    assert director.stage == Stage.TEXT
-    decision = director.submit_text_notes("Teza: procedura. Contraargument: formalism.")
-    assert decision.intent == "prezentare_text"
-    assert decision.character_id == "presedinte"
+    assert director.stage == Stage.PREP and not director.entered_room
+    # Înainte de intrare, analiza scrisă NU e în contextul comisiei.
+    director.text_notes = "Teza: procedura. Contraargument: formalism."
+    assert "formalism" not in director.text_context_summary()
+    joined = director.join_entry_queue(
+        "Teza: procedura. Contraargument: formalism.", overtime_seconds=125)
+    assert joined["admitted"] is False  # coadă != admitere, niciodată automat
+    assert joined["prep_overtime_seconds"] == 125
+    assert not director.entered_room
+    assert "formalism" not in director.text_context_summary()
+    decision = director.enter_room()
+    assert decision.intent == "deschidere_formala"
+    assert director.stage == Stage.PRESENTATION and director.entered_room
     context = director.text_context_summary()
     assert director.text_case["text"] in context
-    assert "formalism" not in context  # notițele nu ajung la comisie
+    assert "formalism" in context  # copiile analizei, predate la intrare
+    assert "ANALIZA SCRISĂ" in context
     assert "prezinte oral analiza" in context
 
 
@@ -80,8 +92,11 @@ def test_report_includes_text_analysis():
     assert report["text_analysis"]["max"] == 30
 
 
-def test_context_helper_excludes_notes():
+def test_context_helper_notes_only_after_entry():
     case = TEXTS[0]
-    context = unseen_text_context(case)
-    assert case["text"] in context
-    assert "Notițele candidatului" not in context
+    before = unseen_text_context(case, written_analysis="teza mea secreta", entered=False)
+    assert case["text"] in before
+    assert "teza mea secreta" not in before  # înainte de intrare: nu e la comisie
+    after = unseen_text_context(case, written_analysis="teza mea secreta", entered=True)
+    assert "teza mea secreta" in after  # copiile predate la intrare
+    assert "ANALIZA SCRISĂ" in after

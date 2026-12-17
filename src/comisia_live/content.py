@@ -226,21 +226,37 @@ def choose_unseen_text(rng, exclude_ids: tuple[str, ...] = ()) -> dict[str, obje
     return rng.choice(pool)
 
 
-def unseen_text_context(text_case: dict[str, object]) -> str:
-    """Blocul de context pentru context_summary la faza orală: DOAR textul
-    extras + instrucțiunea comisiei. Notițele candidatului NU ajung la
-    agenții comisiei în timpul interviului; ele merg doar la backend
-    (/api/report, text_notes) după interviu, pentru scorul text_analysis."""
+def unseen_text_context(
+    text_case: dict[str, object],
+    written_analysis: str = "",
+    entered: bool = False,
+) -> str:
+    """Blocul de context pentru context_summary, ca în metodologia oficială
+    (Regulament, Anexa 2; vezi SOURCES.md): pregătirea scrisă (30 de minute)
+    are loc ÎNAINTE de intrarea în sală, iar la intrare copiile analizei
+    scrise ajung la comisie. Deci: înainte de intrare (entered=False) blocul
+    conține doar textul extras; după intrare conține și analiza scrisă
+    (notițe tastate și/sau text OCR din poza notițelor), ca membrii să poată
+    întreba și din ea. Originalul se predă după încheierea interviului și e
+    avut în vedere la apreciere (Legea 303/2022 art. 18 alin. (4))."""
     themes = ", ".join(str(t) for t in text_case.get("themes", ()))
     follow_ups = "; ".join(str(f) for f in text_case.get("follow_ups", ()))
     lines = [
-        "ETAPA: analiza textului la prima vedere (faza orală, după pregătirea în scris).",
+        "ETAPA: analiza textului la prima vedere (pregătită în scris înainte de "
+        "intrarea în sală, susținută oral în fața comisiei).",
         f"Textul extras ({text_case.get('kind')}, teme: {themes}): „{text_case.get('text')}”",
     ]
+    analysis = (written_analysis or "").strip()[:4000]
+    if entered and analysis:
+        lines.append(
+            "ANALIZA SCRISĂ A CANDIDATULUI (copii predate comisiei la intrarea "
+            f"în sală, ca în proba reală):\n{analysis}"
+        )
     lines.append(
         "Instrucțiune: cere candidatului să-și prezinte oral analiza (teză, argumente, "
         "contraargument, concluzie), ascultă fără să-l întrerupi la început, apoi pune "
-        "întrebări de follow-up din text și din prezentarea lui. Unghiuri posibile: "
+        "întrebări de follow-up din text, din analiza lui scrisă și din prezentarea orală "
+        "(inclusiv discrepanțe între scris și oral). Unghiuri posibile: "
         f"{follow_ups} Evaluează structura, gândirea critică și legătura cu realitatea socială."
     )
     return "\n".join(lines)
@@ -381,18 +397,20 @@ def formal_opening(candidate_name: str = "") -> str:
     return (
         f"Bună ziua{name}. Luați loc. Sunt Elena Vasilescu, președinta comisiei. "
         "Vă informăm că interviul este înregistrat audio-video, înregistrare obligatorie conform legii. "
-        "Proba are trei părți: prezentarea dumneavoastră, analiza unui text la prima "
-        "vedere și analiza orală a unei spețe de etică profesională. Pe parcursul "
-        "interviului nu veți primi feedback sau rezultate; comisia vă va adresa întrebări "
-        "și va delibera la final. Vă rugăm să vă prezentați prin experiența personală "
-        "și profesională și să ne spuneți de ce doriți să deveniți magistrat."
+        "Proba are trei părți: prezentarea dumneavoastră, susținerea orală a analizei "
+        "textului la prima vedere — pregătită în scris înainte de intrarea în sală, "
+        "copiile analizei le-am primit la intrare — și analiza orală a unei spețe de "
+        "etică profesională, pe care v-o vom citi. Pe parcursul interviului nu veți "
+        "primi feedback sau rezultate; comisia vă va adresa întrebări. Vă rugăm să vă "
+        "prezentați prin experiența personală și profesională, rezumând fișa de "
+        "prezentare depusă la sosire, și să ne spuneți de ce doriți să deveniți magistrat."
     )
 
 
 def stage_transition(stage: str) -> str:
     return {
-        "text": "Trecem la partea a doua: analiza textului la prima vedere.",
-        "etica": "Trecem la partea a treia: analiza orală a speței de etică profesională. Speța este următoarea.",
+        "text": "Trecem la partea a doua: susținerea orală a analizei textului la prima vedere, pregătită în scris înainte de intrarea în sală.",
+        "etica": "Trecem la partea a treia: analiza orală a speței de etică profesională. Vă citesc speța.",
         "deliberare": (
             "Interviul s-a încheiat. Comisia se retrage pentru deliberare. "
             "Vă rugăm să așteptați; rezultatul vă va fi comunicat după deliberare."
@@ -402,8 +420,9 @@ def stage_transition(stage: str) -> str:
 
 
 def presentation_sheet_context(sheet: dict[str, object] | None) -> str:
-    """Fișa de prezentare intră în contextul comisiei (ca în proba reală,
-    comisia o are în față și poate întreba din ea)."""
+    """Fișa de prezentare se depune la sosire (metodologia oficială, Anexa 2);
+    după intrare comisia o are în față și poate întreba din ea. Câmpurile
+    simulatorului sunt plauzibile, nu formularul oficial al unei sesiuni."""
     if not sheet:
         return ""
     labels = {f["id"]: f["label"] for f in PRESENTATION_SHEET_FIELDS}
@@ -423,7 +442,7 @@ def choose_ethics_case(rng, exclude_titles: tuple[str, ...] = ()) -> dict[str, s
 
 def ethics_case_context(case: dict[str, str]) -> str:
     return (
-        "ETAPA: speța de etică profesională (extrasă acum, candidatul nu o cunoștea). "
+        "ETAPA: speța de etică profesională (i se citește candidatului, ca în proba reală). "
         f"Speța: {case['text']} "
         "Instrucțiune: lasă candidatul să analizeze oral, apoi întreabă despre problema "
         "identificată, persoanele afectate, valorile în conflict, regula aplicabilă, "

@@ -371,7 +371,8 @@ async function acquireGate() {
 let gateCancelResolve = null;
 
 async function connectLive() {
-  // Întâi locul în gate, abia apoi tokenul. În mock nu ocupăm niciun loc.
+  // Intrarea în sală: abia acum locul în gate (coada pentru sală), apoi
+  // tokenul. Pregătirea din sala de așteptare nu ocupă locul. În mock, nimic.
   const config = await fetch("/api/config").then((r) => r.json()).catch(() => ({}));
   let ticket = null;
   if (!config.mock) {

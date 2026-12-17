@@ -86,18 +86,23 @@ este **original**, scris pentru simulator — nu sunt subiecte oficiale sau scur
   subcomisiei de 5 și nu prescrie un scenariu de deschidere/tranziții.
 - Profesorul intervine rar; personalitățile membrilor sunt ficțiune de
   antrenament. În probă, fiecare membru poate întreba.
-- **Notițele candidatului rămân private în simulator** (inclusiv poza
-  notițelor scrise de mână): merg doar la scorul de după interviu. În proba
-  reală copiile analizei scrise ajung la comisie la intrarea în sală (vezi
-  mai sus) — diferența e o alegere de produs, declarată, nu o regulă oficială.
-  Ordinea simulatorului (prezentare → pregătire text) diferă de metodologia
-  oficială (extragere bilet + pregătire scrisă înainte de intrare, apoi fișă,
-  analiză, speță citită).
+- Ordinea simulatorului urmează metodologia oficială: fișă depusă la sosire,
+  extragere bilet + pregătire scrisă 30 de minute în sala de așteptare
+  (înainte de intrare), coadă pentru sală la decizia candidatului, intrare
+  cu copiile analizei scrise predate comisiei, prezentare, susținerea orală
+  a analizei, speță citită de comisie. Pregătirea nu ocupă locul de sesiune
+  (gate-ul se cere abia la intrare); depășirea limitei oficiale de pregătire
+  se marchează ca overtime în UI/raport, fără mutare forțată în coadă —
+  alegere de produs declarată (în probă timpul e respectat procedural).
 - „Deliberarea” cu așteptare și raportul imediat sunt invenție de produs:
   în probă membrii notează individual, iar rezultatele se publică online.
-  Scorul simulatorului e o estimare euristică 20/40/40 cu prag 7, nu media
-  a cinci note individuale pe grila oficială; subscorul „analiza textului”
-  /30 e un instrument de antrenament, fără bază oficială separată.
+  Scorul simulatorului e o estimare euristică pe criteriile oficiale
+  20/40/40; nota finală se calculează ca media aritmetică a cinci note
+  individuale estimate (ponderi euristice per membru), două zecimale fără
+  rotunjire, admis de la 7 — regula de calcul e cea oficială, notele
+  membrilor sunt estimare de antrenament, nu grila oficială a comisiei.
+  Subscorul „analiza textului” /30 e un instrument de antrenament, fără
+  bază oficială separată.
 - Timpii de prezentare/oral/etică/deliberare sunt ritm de simulator; oficial
   e doar pregătirea scrisă de 30 de minute (și testarea psihologică 3h+/30min).
 - Regula „fără feedback în timpul interviului” e regulă a simulatorului,

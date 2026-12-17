@@ -62,9 +62,15 @@ export class AnamSeatManager {
     this.client = null;
     this.attempt = 0;
     this.transcript = []; // pentru context_summary la următorul tur
-    this.extraContext = ""; // ex. text la prima vedere (fără notițele candidatului)
-    this.sheetContext = ""; // fișa de prezentare (comisia o are în față, ca în probă)
-    this.ethicsContext = ""; // speța extrasă la etapa eticii
+    this.extraContext = ""; // text la prima vedere + analiza scrisă (după intrare)
+    this.sheetContext = ""; // fișa de prezentare, depusă la sosire
+    this.ethicsContext = ""; // speța citită candidatului la etapa eticii
+    // Ca în metodologia oficială: pregătirea scrisă (30 min) e în sala de
+    // așteptare, înainte de intrare; copiile analizei scrise + fișa ajung la
+    // comisie abia la intrarea în sală. Înainte de enterRoom(), contextul
+    // comisiei NU conține fișa/analiza scrisă.
+    this.enteredRoom = false;
+    this.writtenAnalysis = "";
   }
 
   // Rezumat structurat anti-repetare, purtat ca dynamic variable
@@ -72,21 +78,38 @@ export class AnamSeatManager {
   // = conversație ElevenLabs nouă, fără memorie comună). Separăm explicit
   // întrebările deja puse de afirmațiile candidatului, ca agentul să știe
   // ce teme sunt acoperite și la ce cuvinte exacte poate reveni.
-  // Etapa text la prima vedere: DOAR textul extras călătorește în
-  // context_summary, ca membrul care deschide faza orală să ceară
-  // prezentarea analizei și să întrebe din text, nu generic. Notițele
-  // candidatului NU ajung la comisie în timpul interviului; ele merg doar
-  // la backend (/api/report) după interviu, pentru scor.
-  setUnseenTextContext(textCase) {
-    if (!textCase) { this.extraContext = ""; return; }
-    this.extraContext = [
-      "ETAPA: analiza textului la prima vedere (faza orală, după pregătirea în scris).",
+  // Etapa text la prima vedere: pregătită în scris în sala de așteptare
+  // (30 de minute oficial), susținută oral după intrare. La intrare copiile
+  // analizei scrise ajung la comisie (metodologia oficială), deci analiza
+  // scrisă (notițe tastate + OCR din poză) intră în context_summary abia
+  // după enterRoom(); înainte de intrare contextul nu o conține.
+  setUnseenTextContext(textCase, writtenAnalysis = "") {
+    if (!textCase) { this.extraContext = ""; this.writtenAnalysis = ""; return; }
+    this.writtenAnalysis = String(writtenAnalysis || "").trim().slice(0, 4000);
+    const lines = [
+      "ETAPA: analiza textului la prima vedere (pregătită în scris înainte de intrarea în sală, susținută oral).",
       `Textul extras (${textCase.kind || "text"}): „${textCase.text}”`,
+    ];
+    if (this.enteredRoom && this.writtenAnalysis) {
+      lines.push("ANALIZA SCRISĂ A CANDIDATULUI (copii predate comisiei la intrarea în sală):\n" + this.writtenAnalysis);
+    }
+    lines.push(
       "Instrucțiune: cere candidatului să-și prezinte oral analiza (teză, argumente, " +
         "contraargument, concluzie), ascultă fără să-l întrerupi la început, apoi pune " +
-        "întrebări de follow-up din text și din prezentarea lui. Evaluează structura, " +
-        "gândirea critică și legătura cu realitatea socială.",
-    ].filter(Boolean).join("\n");
+        "întrebări de follow-up din text, din analiza lui scrisă și din prezentarea orală. " +
+        "Evaluează structura, gândirea critică și legătura cu realitatea socială.",
+    );
+    this.extraContext = lines.join("\n");
+    this._textCase = textCase;
+  }
+
+  // Intrarea în sală (admis din coadă): abia acum fișa + copiile analizei
+  // scrise ajung la comisie, ca în proba reală.
+  enterRoom({ sheet = null, textCase = null, writtenAnalysis = "" } = {}) {
+    this.enteredRoom = true;
+    if (sheet) this.setPresentationSheet(sheet);
+    if (textCase) this.setUnseenTextContext(textCase, writtenAnalysis);
+    else if (this._textCase) this.setUnseenTextContext(this._textCase, writtenAnalysis || this.writtenAnalysis);
   }
 
   setPresentationSheet(sheet) {
@@ -99,7 +122,7 @@ export class AnamSeatManager {
 
   setEthicsContext(caseObj) {
     this.ethicsContext = caseObj
-      ? `ETAPA: speța de etică profesională (extrasă acum). Speța: ${caseObj.text} ` +
+      ? `ETAPA: speța de etică profesională (i se citește candidatului). Speța: ${caseObj.text} ` +
         "Lasă candidatul să analizeze oral, apoi întreabă despre problemă, persoane afectate, " +
         "valori în conflict, regulă aplicabilă, decizie și măsuri concrete. " +
         "Fără note/feedback în timpul interviului."
@@ -119,10 +142,13 @@ export class AnamSeatManager {
       if (line.role === "user") claims.push(text);
       else asked.push(text);
     }
-    if (!asked.length && !claims.length && !this.extraContext && !this.sheetContext && !this.ethicsContext) return "";
+    // Înainte de intrarea în sală, fișa și analiza scrisă NU sunt la comisie.
+    const sheet = this.enteredRoom ? this.sheetContext : "";
+    const extra = this.enteredRoom ? this.extraContext : "";
+    if (!asked.length && !claims.length && !extra && !sheet && !this.ethicsContext) return "";
     const parts = [];
-    if (this.sheetContext) parts.push(this.sheetContext);
-    if (this.extraContext) parts.push(this.extraContext);
+    if (sheet) parts.push(sheet);
+    if (extra) parts.push(extra);
     if (this.ethicsContext) parts.push(this.ethicsContext);
     if (asked.length) {
       parts.push("Întrebări deja puse (NU le repeta, nici reformulate):");

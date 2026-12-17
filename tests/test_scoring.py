@@ -10,7 +10,10 @@ def test_demo_report_is_in_official_ranges():
     assert 0 <= report["aptitude"] <= 40
     assert 0 <= report["ethics"] <= 40
     assert report["total"] == report["motivation"] + report["aptitude"] + report["ethics"]
-    assert report["grade"] == round(report["total"] / 10, 2)
+    # Nota finală = media aritmetică a notelor celor 5 membri (regula
+    # oficială), două zecimale fără rotunjire — nu total/10.
+    assert len(report["member_grades"]) == 5
+    assert report["grade"] == int(sum(report["member_grades"].values()) / 5 * 100) / 100
 
 
 def test_red_flags_reduce_ethics_score():

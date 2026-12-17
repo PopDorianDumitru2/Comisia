@@ -16,6 +16,11 @@ const statusEl = document.querySelector("#status");
 const bannerEl = document.querySelector("#banner");
 const logEl = document.querySelector("#log");
 let gateTicket = null;
+const gateClientId = `anam-test-${Date.now()}`; // stabil: coada e per client
+let enteredRoom = false;   // admis din coadă și intrat în sală
+let queueJoined = false;   // a cerut intrarea (pregătire încheiată), așteaptă chemarea
+let notesPhotoOcrText = ""; // OCR real când există; mock = gol, nu inventăm
+let prepOvertimeSeconds = 0; // peste limita oficială de 30 min, marcat, neforțat
 let config = {};
 let unseenText = null;
 let usedTextIds = [];
@@ -58,27 +63,44 @@ const anam = new AnamSeatManager({
   onError: (error) => log(`Eroare: ${error.message || error}`),
 });
 
+// Gate-ul (locul unic de sesiune) se cere ABIA la intrarea în sală, după
+// pregătirea din sala de așteptare. Pregătirea (30 min) nu ocupă locul.
+// Candidatul decide când intră în coadă; admiterea o dă gate-ul, niciodată
+// automat, iar sesiunea celui din sală nu e întreruptă.
 async function ensureGate() {
   if (config.mock || gateTicket) return gateTicket;
-  const res = await fetch("/api/session/acquire", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: `anam-test-${Date.now()}` }),
-  });
-  const data = await res.json();
-  if (!data.admitted) {
-    log(`Comisia e ocupată (locul ${data.position} în coadă). Reîncearcă mai târziu.`);
-    return null;
-  }
-  gateTicket = data.ticket_id;
-  window.setInterval(() => {
-    fetch("/api/session/heartbeat", {
+  for (;;) {
+    const res = await fetch("/api/session/acquire", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ticket_id: gateTicket }),
-    }).catch(() => {});
-  }, 10000);
-  return gateTicket;
+      body: JSON.stringify({ client_id: gateClientId }),
+    });
+    const data = await res.json();
+    if (data.admitted) {
+      gateTicket = data.ticket_id;
+      window.setInterval(() => {
+        fetch("/api/session/heartbeat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ticket_id: gateTicket }),
+        }).catch(() => {});
+      }, 10000);
+      return gateTicket;
+    }
+    // În coadă, în sala de așteptare: arătăm locul și așteptăm chemarea.
+    // Heartbeat-ul ține locul în coadă viu cât așteptăm.
+    setStage(`sala de așteptare — locul ${data.position} în coadă pentru sală` +
+      (data.estimated_wait_seconds ? `, așteptare estimată ~${Math.ceil(data.estimated_wait_seconds / 60)} min` : ""));
+    statusEl.textContent = `În coadă pentru sală: locul ${data.position}. Așteptați să fiți chemat.`;
+    await new Promise((r) => window.setTimeout(r, 5000));
+    if (data.ticket_id) {
+      await fetch("/api/session/heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticket_id: data.ticket_id }),
+      }).catch(() => {});
+    }
+  }
 }
 
 async function start(memberId) {
@@ -141,6 +163,7 @@ async function showReport() {
       ticket_id: gateTicket,
       transcript: anam.transcript.map((l) => ({ role: l.role, message: l.content })),
       text_notes: document.querySelector("#prepNotes")?.value || "",
+      prep_overtime_seconds: prepOvertimeSeconds,
       notes_photo_id: notesPhotoId || "",
     }),
   });
@@ -149,7 +172,8 @@ async function showReport() {
   const r = data.report;
   log(`RAPORT (${data.source}): motivație ${r.motivation}/20 · aptitudini ${r.aptitude}/40 · ` +
       `etică ${r.ethics}/40 · total ${r.total}/100 · notă ${r.grade} · ${r.passed ? "peste pragul 7" : "sub pragul 7"}`);
-  if (r.notes_photo?.received) log(`Poza notițelor: primită, OCR ${r.notes_photo.ocr_status} (folosită doar la scor).`);
+  if (r.notes_photo?.received) log(`Poza notițelor: primită, OCR ${r.notes_photo.ocr_status} (analiza scrisă predată comisiei la intrare).`);
+  if (r.member_grades) log(`Note membri: ${Object.entries(r.member_grades).map(([m, g]) => `${m} ${g}`).join(" · ")} — nota finală e media celor cinci.`);
   if (r.text_analysis) {
     const t = r.text_analysis;
     log(`Analiza textului: structură ${t.structure}/10 · gândire critică ${t.critical_thinking}/10 · ` +
@@ -161,7 +185,9 @@ async function showReport() {
   statusEl.textContent = "Raport gata";
 }
 
-// --- Poza notițelor: cameră/fișier -> preview -> upload backend (doar scor) ---
+// --- Poza notițelor: cameră/fișier -> preview -> upload backend ---
+// În sala de așteptare, în timpul pregătirii. La intrare, analiza scrisă
+// (OCR când e real + notițe tastate) se predă comisiei în copii.
 const notesPhotoInput = document.querySelector("#notesPhotoInput");
 const notesPhotoPreview = document.querySelector("#notesPhotoPreview");
 const notesPhotoStatus = document.querySelector("#notesPhotoStatus");
@@ -183,7 +209,8 @@ notesPhotoInput?.addEventListener("change", () => {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || res.status);
       notesPhotoId = data.notes_photo.photo_id;
-      notesPhotoStatus.textContent = "Poza notițelor a fost primită. Comisia nu o vede; e folosită doar la scor, după interviu.";
+      notesPhotoOcrText = data.ocr_text || "";
+      notesPhotoStatus.textContent = "Poza notițelor a fost primită. La intrarea în sală, copiile analizei scrise ajung la comisie, ca în proba reală.";
     } catch (error) {
       notesPhotoStatus.textContent = `Poza nu a putut fi încărcată: ${error.message}. Poți tasta notițele în schimb.`;
     }
@@ -220,44 +247,84 @@ async function drawText() {
   notesPhotoId = null; if (notesPhotoPreview) notesPhotoPreview.hidden = true; if (notesPhotoInput) notesPhotoInput.value = "";
   prepBox.hidden = false;
   prepNotesEl.focus();
-  let remaining = data.prep_seconds || config.text_prep_seconds || 600;
+  let remaining = data.prep_seconds || config.text_prep_seconds || 1800; // oficial 30 min
   prepTimerEl.hidden = false;
   prepTimerEl.textContent = `Pregătire: ${fmtClock(remaining)}`;
-  statusEl.textContent = "Pregătire în scris — comisia așteaptă"; setStage("2/3 text la prima vedere (pregătire în scris)");
-  log(`Text extras (${unseenText.kind}). Ai ${fmtClock(remaining)} de pregătire.`);
+  queueJoined = false; enteredRoom = false;
+  document.querySelector("#presentBtn").textContent = "Am terminat — intru în coadă pentru sală";
+  statusEl.textContent = "Sala de așteptare: pregătire în scris (nu ocupi locul de sesiune)";
+  setStage("sala de așteptare — pregătire scrisă a textului (înainte de intrare)");
+  prepOvertimeSeconds = 0;
+  log(`Bilet extras (${unseenText.kind}). Ai ${fmtClock(remaining)} de pregătire în sala de așteptare (limita oficială). ` +
+      "Când termini, apasă «Am terminat — intru în coadă pentru sală»; dacă depășești timpul, depășirea se marchează, fără mutare forțată.");
   window.clearInterval(prepInterval);
   prepInterval = window.setInterval(() => {
     remaining -= 1;
-    prepTimerEl.textContent = `Pregătire: ${fmtClock(Math.max(0, remaining))}`;
-    if (remaining <= 0) presentOrally(true);
+    if (remaining >= 0) {
+      prepTimerEl.textContent = `Pregătire: ${fmtClock(remaining)} (limita oficială)`;
+    } else {
+      // Expirarea NU mută candidatul forțat în coadă: marcăm depășirea
+      // timpului oficial și el apasă butonul când e gata.
+      prepOvertimeSeconds = -remaining;
+      prepTimerEl.textContent = `Timp oficial de pregătire depășit cu ${fmtClock(prepOvertimeSeconds)} — apasă «Am terminat — intru în coadă pentru sală» când ești gata`;
+    }
   }, 1000);
 }
 
-async function presentOrally(auto = false) {
+function writtenAnalysis() {
+  return [prepNotesEl.value.trim(), notesPhotoOcrText.trim()].filter(Boolean).join("\n");
+}
+
+// Candidatul încheie pregătirea apăsând butonul, oricând — inclusiv după
+// depășirea limitei oficiale (overtime marcat, niciodată mutare forțată).
+// Notițele se îngheață ca atare și candidatul intră în COADA pentru sală.
+// Nu e admis automat — gate-ul cheamă când sala se eliberează.
+async function joinEntryQueue() {
+  if (!unseenText || queueJoined) return;
+  queueJoined = true;
   window.clearInterval(prepInterval);
-  prepTimerEl.textContent = "Pregătire încheiată";
-  if (!unseenText) return;
-  // Doar textul extras intră în context_summary; notițele rămân private
-  // în timpul interviului și merg doar la /api/report pentru scor.
-  anam.setUnseenTextContext(unseenText);
-  log(auto
-    ? "Timpul de pregătire a expirat. Președinta cere susținerea orală."
-    : "Prezentare orală: președinta deschide faza de susținere a analizei.");
+  prepTimerEl.textContent = prepOvertimeSeconds
+    ? `Pregătire încheiată (depășire a timpului oficial: ${fmtClock(prepOvertimeSeconds)})`
+    : "Pregătire încheiată";
+  prepNotesEl.disabled = true;
+  log(prepOvertimeSeconds
+    ? `Ai încheiat pregătirea cu ${fmtClock(prepOvertimeSeconds)} peste timpul oficial. Intri în coadă pentru sală.`
+    : "Ai încheiat pregătirea. Intri în coadă pentru sală.");
+  setStage("sala de așteptare — în coadă pentru sală");
+  const ticket = await ensureGate(); // abia acum se cere locul de sesiune
+  if (!config.mock && !ticket) return;
+  // Admis: intrare în sală, copiile analizei scrise + fișa ajung la comisie.
+  enteredRoom = true;
+  const sheet = Object.fromEntries(new FormData(document.querySelector("#sheetForm")).entries());
+  anam.enterRoom({ sheet, textCase: unseenText, writtenAnalysis: writtenAnalysis() });
+  setStage("1/3 prezentare (deschidere formală: înregistrare, structură, fără feedback)");
+  log("Ești chemat în sală. Predai copiile analizei scrise comisiei.");
+  log(config.formal_opening || "Deschidere formală a președintei.");
+  document.querySelector("#presentBtn").textContent = "Partea 2: susține oral analiza textului";
+  document.querySelector("#presentBtn").disabled = false;
+  await start("presedinte");
+}
+
+// Partea 2, după prezentare: susținerea orală a analizei pregătite.
+async function presentOrally() {
+  if (!enteredRoom) { await joinEntryQueue(); return; }
+  setStage("2/3 susținerea orală a analizei textului");
+  log("Președinta cere susținerea orală a analizei; comisia are copiile analizei scrise.");
   await start("presedinte");
 }
 
 document.querySelector("#drawTextBtn")?.addEventListener("click", drawText);
-document.querySelector("#presentBtn")?.addEventListener("click", () => presentOrally(false));
+document.querySelector("#presentBtn")?.addEventListener("click", () => presentOrally());
 
 // --- Flux realist: fișă -> deschidere -> etape -> deliberare -> raport ---
 const stageEl = document.querySelector("#stageTracker");
 function setStage(label) { if (stageEl) stageEl.textContent = `Etapa: ${label}`; }
 document.querySelector("#startInterviewBtn")?.addEventListener("click", async () => {
-  const sheet = Object.fromEntries(new FormData(document.querySelector("#sheetForm")).entries());
-  anam.setPresentationSheet(sheet);
-  setStage("1/3 prezentare (deschidere formală: înregistrare, structură, fără feedback)");
-  log(config.formal_opening || "Deschidere formală a președintei.");
-  await start("presedinte");
+  // Sosire: fișa de prezentare se depune, se extrage biletul cu textul și
+  // începe pregătirea scrisă în sala de așteptare. Fără gate, fără intrare.
+  setStage("sala de așteptare — fișă depusă, extragere bilet, pregătire scrisă");
+  log("Fișa de prezentare a fost depusă la sosire. Extragi biletul și te pregătești în sala de așteptare.");
+  await drawText();
 });
 document.querySelector("#ethicsBtn")?.addEventListener("click", async () => {
   const res = await fetch("/api/ethics-case");
@@ -266,7 +333,7 @@ document.querySelector("#ethicsBtn")?.addEventListener("click", async () => {
   const box = document.querySelector("#ethicsCase");
   box.hidden = false; box.textContent = data.case.text;
   anam.setEthicsContext(data.case);
-  setStage("3/3 speță de etică (extrasă acum)");
+  setStage("3/3 speță de etică (citită de comisie)");
   log(`${data.transition || "Partea a treia."} ${data.case.text}`);
   await start("presedinte");
 });

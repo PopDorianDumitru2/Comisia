@@ -125,10 +125,11 @@ class Settings:
             expected_session_seconds=_clamped_int(
                 os.getenv("COMISIA_EXPECTED_SESSION_SECONDS"), 900, 60, 3600
             ),
-            # Pregătirea textului la prima vedere: 600s = 10 min pentru test,
-            # 1800s = 30 min ca în proba reală.
+            # Pregătirea textului la prima vedere, în sala de așteptare,
+            # înainte de intrarea în sală: oficial 1800s = 30 min
+            # (Regulament, Anexa 2). Valori mai mici doar explicit, pentru test.
             text_prep_seconds=_clamped_int(
-                os.getenv("COMISIA_TEXT_PREP_SECONDS"), 600, 30, 3600
+                os.getenv("COMISIA_TEXT_PREP_SECONDS"), 1800, 30, 3600
             ),
             # Deliberare: comisia se retrage, candidatul așteaptă (realist ~2 min;
             # testul poate scurta, ex. 10s).

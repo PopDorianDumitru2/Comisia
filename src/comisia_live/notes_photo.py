@@ -2,10 +2,13 @@ from __future__ import annotations
 
 """Poza notițelor scrise de mână la pregătirea textului la prima vedere.
 
-Candidatul poate fotografia notițele în loc să tasteze. Poza merge DOAR la
-backend, pentru scorul de după interviu (ca analiza scrisă predată comisiei
-după susținerea orală); nu intră niciodată în contextul agenților comisiei
-în timpul interviului.
+Candidatul poate fotografia notițele în loc să tasteze, în sala de
+așteptare, în timpul pregătirii scrise (30 de minute, înainte de intrarea
+în sală). Ca în metodologia oficială (Regulament, Anexa 2), la intrarea în
+sală copiile analizei scrise ajung la comisie: textul OCR extras din poză
+(când furnizorul real e conectat) intră atunci în contextul comisiei,
+împreună cu notițele tastate, ca membrii să întrebe și din analiza scrisă.
+Înainte de intrare, poza/OCR nu ajung la comisie.
 
 Stocare: în memorie, pe procesul serverului (test/mock). Producția va folosi
 stocare privată cu retenție scurtă + consimțământ explicit.
@@ -129,10 +132,11 @@ class MockOcrEngine(OcrEngine):
 
 def notes_for_scoring(typed_notes: str, photo: NotesPhoto | None,
                       ocr: OcrEngine | None = None) -> tuple[str, dict[str, object]]:
-    """Combină notițele tastate + textul OCR pentru scorul de DUPĂ interviu.
+    """Combină notițele tastate + textul OCR = analiza scrisă a candidatului.
 
-    Întoarce (text_pentru_scor, metadate_poza). Nu se folosește niciodată
-    pentru contextul comisiei din timpul interviului.
+    Întoarce (analiza_scrisă, metadate_poza). Analiza se predă comisiei în
+    copii la intrarea în sală (context_summary după intrare) și e avută în
+    vedere și la scor; înainte de intrare nu ajunge la comisie.
     """
     engine = ocr or MockOcrEngine()
     parts = [(typed_notes or "").strip()]

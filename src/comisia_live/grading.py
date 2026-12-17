@@ -34,8 +34,9 @@ def grade_transcript(raw_transcript: object, text_notes: str = "") -> dict:
     """
     transcript = normalize_transcript(raw_transcript)
     director = Director(seed=7)
-    director.opening()
-    director.text_notes = (text_notes or "")[:4000]
+    # Replay ca în proba reală: pregătire înainte de intrare, copiile
+    # analizei scrise predate comisiei la intrare.
+    director.enter_room(notes=(text_notes or "")[:4000])
     candidate_turns = 0
     for entry in transcript:
         if entry["role"] == "user":

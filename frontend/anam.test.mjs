@@ -56,14 +56,23 @@ assert.equal(result.fallback, true);
 assert.equal(manager.currentMember, null);
 assert.equal(clients[1].stopped, true);
 
-// Text la prima vedere: doar textul ajunge în context_summary, nu notițele
-manager.setUnseenTextContext({ kind: "proverb", text: "Graba strică treaba." });
-const summary = manager.contextSummary();
+// Text la prima vedere, ca în proba reală: înainte de intrarea în sală
+// analiza scrisă NU e în contextul comisiei; la intrare, copiile ei ajung
+// la comisie și intră în context_summary.
+const prepManager = new AnamSeatManager({ getSeat: (id) => seats[id], fetchFn: async () => ({ ok: true, json: async () => ({}) }) });
+prepManager.setPresentationSheet({ nume: "Ana Pop" });
+prepManager.setUnseenTextContext({ kind: "proverb", text: "Graba strică treaba." }, "Teza: celeritate vs calitate.");
+assert.doesNotMatch(prepManager.contextSummary(), /celeritate vs calitate/);
+assert.doesNotMatch(prepManager.contextSummary(), /Ana Pop/);
+prepManager.enterRoom({});
+const summary = prepManager.contextSummary();
 assert.match(summary, /Graba strică treaba/);
-assert.doesNotMatch(summary, /Notițele candidatului/);
+assert.match(summary, /ANALIZA SCRISĂ/);
+assert.match(summary, /celeritate vs calitate/);
+assert.match(summary, /Ana Pop/);
 assert.match(summary, /prezinte oral analiza/);
-manager.setUnseenTextContext(null);
-assert.doesNotMatch(manager.contextSummary(), /Graba/);
+prepManager.setUnseenTextContext(null);
+assert.doesNotMatch(prepManager.contextSummary(), /Graba/);
 
 await manager.stop();
 console.log("anam.test.mjs: OK (switch, same-member, context, fallback, unseen-text)");

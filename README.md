@@ -377,27 +377,28 @@ doar manual/din director. În plus, în dashboard: user input audio
 **PCM 16000Hz** (Advanced), altfel Anam nu alimentează corect agentul.
 Nu rula simultan calea LiveKit și calea Anam: ar dubla conversația.
 
-### Text la prima vedere (etapa 2 a interviului)
+### Text la prima vedere (pregătire înainte de intrare, susținere orală în sală)
 
-Ca în proba reală, în trei faze: (1) **extragere** — `GET /api/unseen-text`
-întoarce un text aleatoriu din banca originală de antrenament (`content.py` + `content_bank.py`, 60 de texte și 40 de spețe de etică cu răsturnări; variante originale inspirate de tipurile raportate public — proverb/citat/maximă, teme de independență/imparțialitate/integritate/rezervă — nu subiecte oficiale:
-citat / proverb / filosofic / social, fiecare cu teme și unghiuri de
-follow-up; `?exclude=id1,id2` evită repetarea, `?seed=N` pentru
-reproductibilitate); (2) **pregătire în scris** — pagina de test afișează
-textul, cronometru descrescător și textarea de notițe, timp configurabil
-prin `COMISIA_TEXT_PREP_SECONDS` (600 = 10 min test, 1800 = 30 min ca în
-proba reală; expus și în `/api/config`); (3) **susținere orală** — la
-„Am terminat” sau la expirarea timpului, DOAR textul extras intră
-în `context_summary` (`AnamSeatManager.setUnseenTextContext`) — notițele
-candidatului nu ajung la agenții comisiei în timpul interviului, ci doar
-la backend după interviu, pentru scor; președinta
-deschide faza orală, candidatul își prezintă analiza, comisia pune
-follow-up-uri din text. În directorul LiveKit/mock același flux e
-`Director.start_text_prep()` → `submit_text_notes()` →
-`text_context_summary()`. Notarea analizei e subscor al aptitudinilor în
-raport (`text_analysis`: structură /10, gândire critică /10, realitate
-socială /10, cu feedback; notițele se trimit la `/api/report` ca
-`text_notes`).
+Ca în metodologia oficială (Regulament, Anexa 2; SOURCES.md): (1)
+**extragere bilet** în sala de așteptare — `GET /api/unseen-text` întoarce
+un text aleatoriu din banca originală de antrenament (160 de texte, 60 de
+spețe; variante originale, nu subiecte oficiale; `?exclude=` evită
+repetarea); (2) **pregătire în scris 30 de minute** (limita oficială,
+`COMISIA_TEXT_PREP_SECONDS` implicit 1800, cronometru afișat) în sala de
+așteptare — pregătirea NU ocupă locul de sesiune din gate; candidatul
+apasă «Am terminat — intru în coadă pentru sală» când decide (oricând,
+inclusiv după depășirea limitei: overtime marcat în UI/raport, fără mutare
+forțată); (3) **coadă pentru sală** — abia acum se cere biletul de gate,
+locul în coadă se vede în sala de așteptare, admiterea nu e automată și
+sesiunea celui din sală nu e întreruptă; (4) **intrare în sală** — copiile
+analizei scrise (notițe tastate + OCR din poza notițelor, `POST
+/api/notes-photo`, OCR mock marcat până la furnizorul real) ajung la
+comisie în `context_summary`, ca membrii să întrebe și din analiza scrisă;
+înainte de intrare analiza nu e în contextul comisiei; (5) **susținere
+orală** în partea a doua a interviului. În director: `start_text_prep()` →
+`join_entry_queue()` → (gate) → `enter_room()` → `text_context_summary()`.
+Notarea analizei e subscor al aptitudinilor (`text_analysis` /30, instrument
+de antrenament declarat).
 
 ### Test mock (fără chei, 0 minute)
 
@@ -446,25 +447,26 @@ gratuite sunt intacte.
 
 ## Flux realist ca proba INM
 
-Ordine strictă, apropiată de proba reală (diferențele declarate în SOURCES.md):
+Ordine ca în metodologia oficială (diferențele rămase, declarate în SOURCES.md):
 
-1. **Fișa de prezentare** completată înainte de start; comisia o are în față
-   (`context_summary`) și poate întreba din ea / verifica coerența.
-2. **Deschidere formală** (președinta): anunță înregistrarea audio-video,
-   structura în 3 părți și că nu se dă feedback pe parcurs.
-3. **Partea 1 — prezentare/motivație**, apoi tranziție anunțată de președintă.
-4. **Partea 2 — text la prima vedere**: extras, pregătire în scris
-   (`COMISIA_TEXT_PREP_SECONDS`; realist 1800 = 30 min, test implicit 600),
-   susținere orală; notițele (tastate sau fotografiate, `POST /api/notes-photo`,
-   OCR mock marcat) rămân private în simulator până la scorul din backend —
-   în proba reală copiile analizei ajung la comisie la intrarea în sală
-   (SOURCES.md).
-5. **Partea 3 — speță de etică extrasă abia atunci** (`GET /api/ethics-case`),
-   necunoscută candidatului (și directorului) înainte de etapă.
-6. **Deliberare**: comisia se retrage, candidatul așteaptă
-   (`COMISIA_DELIBERATION_SECONDS`, implicit 120); abia după deliberare
-   se afișează raportul 20/40/40. Nicio notă/feedback în timpul interviului
-   (regulă în prompt + director: în deliberare nu se răspunde la întrebări).
+1. **Sosire**: fișa de prezentare depusă; extragere bilet cu textul.
+2. **Pregătire scrisă 30 de minute în sala de așteptare**
+   (`COMISIA_TEXT_PREP_SECONDS`, implicit 1800 oficial), cronometru afișat;
+   nu ocupă locul de sesiune. Candidatul intră în coadă pentru sală când
+   apasă butonul, oricând; depășirea limitei se marchează (overtime), fără
+   mutare forțată.
+3. **Coadă pentru sală** (gate abia acum; loc în coadă afișat; admitere
+   niciodată automată, sesiunea în curs neatinsă), apoi **intrare**:
+   copiile analizei scrise + fișa ajung la comisie (`context_summary`).
+4. **Deschidere formală** (președinta): anunță înregistrarea audio-video
+   obligatorie, structura în 3 părți și că nu se dă feedback pe parcurs.
+5. **Partea 1 — prezentare** (rezumatul fișei + dialog).
+6. **Partea 2 — susținerea orală a analizei textului**; comisia întreabă
+   din text, din analiza scrisă și din prezentare.
+7. **Partea 3 — speță de etică citită de comisie** (`GET /api/ethics-case`).
+8. **Deliberare** (simulator: așteptare + raport imediat; în probă
+   rezultatele se publică online): raport 20/40/40, nota finală = media
+   aritmetică a notelor estimate ale celor 5 membri, admis de la 7.
 
 Timpi: `REALISTIC_TIMING` în `content.py`, expuși în `/api/config`. Oficial e
 doar pregătirea scrisă de 30 min; restul e ritm de simulator (SOURCES.md).

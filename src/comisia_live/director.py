@@ -21,6 +21,10 @@ from .content import (
 
 
 class Stage(str, Enum):
+    # Pregătirea scrisă a textului, în sala de așteptare, ÎNAINTE de intrarea
+    # în sală (metodologia oficială, Regulament Anexa 2). Nu ocupă locul de
+    # sesiune din gate: biletul se cere abia la intrarea în sală.
+    PREP = "pregatire"
     PRESENTATION = "prezentare"
     TEXT = "text"
     ETHICS = "etica"
@@ -121,23 +125,30 @@ class Director:
     În modul mock, `fallback_question` este folosită direct.
     """
 
-    STAGE_LIMITS = {Stage.PRESENTATION: 4, Stage.TEXT: 3, Stage.ETHICS: 3, Stage.DELIBERATION: 0}
+    STAGE_LIMITS = {Stage.PREP: 0, Stage.PRESENTATION: 4, Stage.TEXT: 3, Stage.ETHICS: 3, Stage.DELIBERATION: 0}
     TIMING = REALISTIC_TIMING
 
     def __init__(self, seed: int | None = None) -> None:
         self.random = random.Random(seed)
-        self.stage = Stage.PRESENTATION
+        self.stage = Stage.PREP  # sala de așteptare: extragere bilet + pregătire scrisă
         self.turns: list[Turn] = []
         self.claims: list[Claim] = []
         self.contradictions: list[Contradiction] = []
         self.stage_candidate_turns = 0
         self.active_character = "presedinte"
         self.text_case = choose_unseen_text(self.random)
-        # Faza de pregătire a textului la prima vedere (ca în proba reală:
-        # text extras, timp de pregătire în scris, apoi susținere orală).
-        self.text_prep_seconds = 600
-        self.text_notes = ""
+        # Pregătirea textului la prima vedere, ca în proba reală: bilet
+        # extras + 30 de minute de pregătire în scris ÎNAINTE de intrarea în
+        # sală. Candidatul decide când intră în coada pentru sală (buton,
+        # oricând); cronometrul arată limita oficială, dar expirarea NU îl
+        # mută forțat în coadă — depășirea se marchează ca overtime.
+        # Admiterea în sală o decide gate-ul, niciodată automat.
+        self.text_prep_seconds = REALISTIC_TIMING["text_prep_seconds"]  # 1800 oficial
+        self.text_notes = ""  # analiza scrisă (notițe tastate + OCR poză)
         self.text_prep_done = False
+        self.entered_room = False  # copiile analizei ajung la comisie la intrare
+        self.queue_joined = False  # candidatul a cerut intrarea (coadă), nu e admis încă
+        self.prep_overtime_seconds = 0  # peste limita oficială de pregătire, dacă e cazul
         # Speța NU se alege la start: se extrage abia la etapa eticii.
         self.ethics_case: dict[str, str] | None = None
         self.presentation_sheet: dict[str, object] = {}
@@ -158,6 +169,10 @@ class Director:
         return presentation_sheet_context(self.presentation_sheet)
 
     def opening(self) -> DirectorDecision:
+        # Deschiderea are loc după intrarea în sală (admis din coadă).
+        self.entered_room = True
+        if self.stage == Stage.PREP:
+            self.stage = Stage.PRESENTATION
         self._question_index = 1
         name = str(self.presentation_sheet.get('nume') or '')
         return self._decision(
@@ -169,6 +184,11 @@ class Director:
         )
 
     def observe_candidate(self, text: str) -> DirectorDecision:
+        if self.stage == Stage.PREP:
+            return self._decision("presedinte", "asteptare_pregatire",
+                "Candidatul e încă în sala de așteptare, la pregătirea scrisă; "
+                "comisia nu vorbește cu el înainte de intrarea în sală.",
+                "Vă rugăm să vă continuați pregătirea în sala de așteptare.")
         if self.stage == Stage.DELIBERATION:
             return self._decision("presedinte", "asteptare_deliberare",
                 "Candidatul așteaptă deliberarea; nu se răspunde la întrebări, fără feedback.",
@@ -234,12 +254,12 @@ class Director:
             return self._decision(
                 "presedinte",
                 "tranzitie_text",
-                "Anunță textul la prima vedere și faza de pregătire în scris; "
-                "susținerea orală urmează după expirarea timpului de pregătire.",
+                "Anunță susținerea orală a analizei textului pregătit în scris "
+                "înainte de intrare; comisia are copiile analizei. "
+                + self.text_context_summary(),
                 (
-                    stage_transition("text") + " Îl aveți afișat; aveți "
-                    f"{self.text_prep_seconds // 60} minute să vă pregătiți analiza în scris. "
-                    "Apoi o veți susține oral în fața comisiei."
+                    stage_transition("text")
+                    + " Vă rugăm să vă susțineți oral analiza."
                 ),
                 signals,
             )
@@ -249,7 +269,7 @@ class Director:
             return self._decision(
                 "presedinte",
                 "tranzitie_etica",
-                "Anunță partea a treia și prezintă speța extrasă acum. " + ethics_case_context(self.ethics_case),
+                "Anunță partea a treia și citește speța candidatului (ca în proba reală). " + ethics_case_context(self.ethics_case),
                 f"{stage_transition('etica')} {self.ethics_case['text']}",
                 signals,
             )
@@ -409,7 +429,7 @@ class Director:
         Nu e o promisiune: o contradicție sau un semnal etic poate schimba
         vorbitorul. Frontendul tratează predicția ca pregătire, nu ca stare.
         """
-        if self.stage in (Stage.DONE, Stage.DELIBERATION):
+        if self.stage in (Stage.DONE, Stage.DELIBERATION, Stage.PREP):
             return "presedinte"
         # stage_candidate_turns include răspunsul curent; la limită urmează
         # deschiderea etapei următoare.
@@ -428,20 +448,26 @@ class Director:
         index = rotation.index(current_id) if current_id in rotation else -1
         return rotation[(index + 1) % len(rotation)]
 
-    def start_text_prep(self, prep_seconds: int = 600) -> dict[str, object]:
-        """Deschide faza de pregătire: textul extras + timpul de scris.
+    def start_text_prep(self, prep_seconds: int = REALISTIC_TIMING["text_prep_seconds"]) -> dict[str, object]:
+        """Deschide pregătirea în sala de așteptare: bilet extras + cronometru.
 
-        Implicit 10 minute pentru test; proba reală dă ~30 (configurabil
-        prin COMISIA_TEXT_PREP_SECONDS / parametru)."""
-        self.stage = Stage.TEXT
+        Oficial: 30 de minute (1800s, Regulament Anexa 2). Valori mai mici
+        doar explicit, pentru test. Pregătirea NU ocupă locul de sesiune din
+        gate; candidatul intră în coada pentru sală când decide (buton
+        oricând) sau la expirarea cronometrului."""
+        self.stage = Stage.PREP
         self.stage_candidate_turns = 0
         self.text_prep_seconds = max(30, min(3600, int(prep_seconds)))
         self.text_notes = ""
         self.text_prep_done = False
+        self.entered_room = False
+        self.queue_joined = False
         return {
             "type": "unseen_text_prep",
+            "phase": "waiting_room",
             "stage": self.stage.value,
             "prep_seconds": self.text_prep_seconds,
+            "gate_required": False,  # gate-ul se cere abia la intrarea în sală
             "text": {
                 "id": self.text_case["id"],
                 "kind": self.text_case["kind"],
@@ -450,31 +476,67 @@ class Director:
                 "themes": list(self.text_case.get("themes", ())),
             },
             "instruction": (
-                "Citiți textul, notați teza, argumentele, contraargumentul și "
-                "concluzia. La expirarea timpului veți susține analiza oral."
+                "Sunteți în sala de așteptare. Citiți textul extras și pregătiți-vă "
+                "analiza în scris (teză, argumente, contraargument, concluzie) în "
+                "limita oficială de timp afișată. Când ați terminat, apăsați «Am "
+                "terminat — intru în coadă pentru sală»; dacă depășiți timpul "
+                "oficial, depășirea se marchează, dar intrarea în coadă rămâne "
+                "decizia dumneavoastră."
             ),
         }
 
-    def submit_text_notes(self, notes: str) -> DirectorDecision:
-        """Închide pregătirea și deschide susținerea orală a analizei."""
-        self.text_notes = (notes or "").strip()[:4000]
+    def join_entry_queue(self, notes: str = "", ocr_text: str = "",
+                         overtime_seconds: int = 0) -> dict[str, object]:
+        """Candidatul încheie pregătirea și cere intrarea în sală (coadă).
+
+        Notițele se îngheață ca atare (tastate + OCR din poză, dacă există).
+        Asta NU e admitere: locul de sesiune îl dă gate-ul, când sala se
+        eliberează; sesiunea candidatului din sală nu e întreruptă."""
+        parts = [(notes or "").strip(), (ocr_text or "").strip()]
+        self.text_notes = "\n".join(p for p in parts if p)[:4000]
         self.text_prep_done = True
-        if self.stage != Stage.TEXT:
-            self.stage = Stage.TEXT
-            self.stage_candidate_turns = 0
-        return self._decision(
-            "presedinte",
-            "prezentare_text",
-            "Timpul de pregătire s-a încheiat. Cere candidatului să-și susțină "
-            "oral analiza textului, fără întreruperi la început; follow-up după.",
-            "Timpul de pregătire s-a încheiat. Vă rugăm să vă prezentați analiza textului.",
-        )
+        self.queue_joined = True
+        self.prep_overtime_seconds = max(0, int(overtime_seconds))
+        return {
+            "type": "entry_queue_joined",
+            "prep_overtime_seconds": self.prep_overtime_seconds,
+            "phase": "waiting_room",
+            "admitted": False,
+            "instruction": (
+                "Pregătirea s-a încheiat. Așteptați în sala de așteptare să fiți "
+                "chemat; copiile analizei scrise le veți preda comisiei la intrare."
+            ),
+        }
+
+    def enter_room(self, notes: str = "", ocr_text: str = "") -> DirectorDecision:
+        """Admis din coadă: candidatul intră în sală și predă copiile analizei
+        scrise comisiei (ca în proba reală). Abia acum analiza scrisă intră
+        în contextul comisiei. Urmează deschiderea formală + prezentarea."""
+        if notes or ocr_text:
+            self.join_entry_queue(notes, ocr_text)
+        self.text_prep_done = True
+        self.entered_room = True
+        self.stage = Stage.PRESENTATION
+        self.stage_candidate_turns = 0
+        return self.opening()
+
+    def submit_text_notes(self, notes: str, ocr_text: str = "") -> DirectorDecision:
+        """Compatibilitate: încheie pregătirea și intră în sală (deschidere).
+
+        Fluxul complet e start_text_prep() -> join_entry_queue() ->
+        (gate: coadă/admitere) -> enter_room()."""
+        return self.enter_room(notes, ocr_text)
 
     def text_context_summary(self) -> str:
-        """Contextul etapei text pentru context_summary: doar textul extras.
-        Notițele (self.text_notes) rămân în backend pentru scor, nu ajung
-        la comisie în timpul fazei orale."""
-        return unseen_text_context(self.text_case)
+        """Contextul etapei text pentru context_summary. Înainte de intrarea
+        în sală conține doar textul extras (analiza scrisă nu e încă la
+        comisie); după intrare conține și analiza scrisă predată în copii,
+        ca membrii să întrebe și din ea (metodologia oficială)."""
+        return unseen_text_context(
+            self.text_case,
+            written_analysis=self.text_notes,
+            entered=self.entered_room,
+        )
 
     def candidate_texts(self) -> list[str]:
         return [turn.text for turn in self.turns if turn.speaker == "candidate"]

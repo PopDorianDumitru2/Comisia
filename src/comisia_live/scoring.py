@@ -20,6 +20,14 @@ class ScoreReport:
     concepts_used: tuple[str, ...]
     concepts_missing: tuple[str, ...]
     text_analysis: dict[str, object] = field(default_factory=dict)
+    # Notele individuale ale celor 5 membri + metoda de calcul. Oficial
+    # (Legea 303/2022 art. 18; Regulament art. 28): fiecare membru notează
+    # individual 20/40/40, nota finală e media aritmetică a notelor celor
+    # cinci membri, 1–10 cu două zecimale fără rotunjire, admis de la 7.
+    # Aici notele membrilor sunt o estimare euristică de antrenament
+    # (ponderi diferite pe criterii), nu grila oficială a comisiei.
+    member_grades: dict[str, float] = field(default_factory=dict)
+    grade_method: str = ""
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -35,6 +43,8 @@ class ScoreReport:
             "concepts_used": list(self.concepts_used),
             "concepts_missing": list(self.concepts_missing),
             "text_analysis": self.text_analysis,
+            "member_grades": self.member_grades,
+            "grade_method": self.grade_method,
         }
 
 
@@ -76,6 +86,31 @@ RED_FLAGS = (
 
 def _clamp(value: float, maximum: int) -> int:
     return max(0, min(maximum, round(value)))
+
+
+def _truncate_2(value: float) -> float:
+    """Două zecimale fără rotunjire, ca în regula oficială de notare."""
+    return int(value * 100) / 100
+
+
+# Ponderi euristice per membru pe cele trei criterii (motivație/aptitudini/
+# etică), normalizate la 100. Estimare de antrenament, nu grila oficială.
+MEMBER_WEIGHTS: dict[str, tuple[float, float, float]] = {
+    "psiholog": (0.45, 0.30, 0.25),
+    "judecator-civil": (0.15, 0.45, 0.40),
+    "presedinte": (0.20, 0.40, 0.40),
+    "procuror": (0.15, 0.35, 0.50),
+    "profesor": (0.15, 0.55, 0.30),
+}
+
+
+def member_grades(motivation: int, aptitude: int, ethics: int) -> dict[str, float]:
+    """Nota individuală estimată a fiecărui membru, 1–10, fără rotunjire."""
+    grades: dict[str, float] = {}
+    for member, (wm, wa, we) in MEMBER_WEIGHTS.items():
+        weighted = wm * (motivation / 20) + wa * (aptitude / 40) + we * (ethics / 40)
+        grades[member] = _truncate_2(max(1.0, min(10.0, weighted * 10)))
+    return grades
 
 
 def score_director(director: Director) -> ScoreReport:
@@ -139,6 +174,10 @@ def score_director(director: Director) -> ScoreReport:
     aptitude_i = _clamp(aptitude, 40)
     ethics_i = _clamp(ethics, 40)
     total = motivation_i + aptitude_i + ethics_i
+    # Nota finală = media aritmetică a notelor celor 5 membri (regula
+    # oficială), două zecimale fără rotunjire; admis de la 7.
+    grades = member_grades(motivation_i, aptitude_i, ethics_i)
+    final_grade = _truncate_2(sum(grades.values()) / len(grades))
 
     strengths: list[str] = []
     risks: list[str] = []
@@ -170,8 +209,8 @@ def score_director(director: Director) -> ScoreReport:
         aptitude=aptitude_i,
         ethics=ethics_i,
         total=total,
-        grade=round(total / 10, 2),
-        passed=total >= 70,
+        grade=final_grade,
+        passed=final_grade >= 7,
         strengths=tuple(strengths),
         risks=tuple(risks),
         exercises=tuple(exercises),
@@ -179,6 +218,11 @@ def score_director(director: Director) -> ScoreReport:
         concepts_missing=concepts_missing,
         # Fără ture atribuite etapei text (ex. test Anam pornit direct la
         # text), analizăm toate răspunsurile candidatului.
+        member_grades=grades,
+        grade_method=(
+            "media aritmetică a notelor celor 5 membri (estimare euristică de "
+            "antrenament pe criteriile oficiale 20/40/40; admis de la 7)"
+        ),
         text_analysis=analyze_text_analysis(
             " ".join(by_stage[Stage.TEXT]) or " ".join(director.candidate_texts()),
             director.text_notes,

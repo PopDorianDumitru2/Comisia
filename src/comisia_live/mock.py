@@ -23,7 +23,14 @@ DEMO_ANSWERS = (
 
 def run_demo(seed: int | None = 7) -> dict[str, object]:
     director = Director(seed=seed)
-    decision = director.opening()
+    # Flux oficial: bilet + pregătire scrisă în sala de așteptare (fără
+    # gate), candidat intră în coadă când decide, admis -> intrare în sală
+    # cu copiile analizei scrise -> deschidere + prezentare.
+    director.start_text_prep()
+    director.join_entry_queue(
+        notes="Teză: procedura protejează încrederea. Contraargument: formalismul."
+    )
+    decision = director.enter_room()
     transcript: list[dict[str, str]] = []
     for answer in DEMO_ANSWERS:
         character = BY_ID[decision.character_id]

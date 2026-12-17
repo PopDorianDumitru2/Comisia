@@ -56,8 +56,14 @@ def test_mock_ocr_is_clearly_placeholder_and_does_not_inflate_score():
     assert meta["received"] is True and meta["ocr_status"] == "mock_placeholder"
 
 
-def test_photo_never_enters_commission_context():
+def test_photo_context_only_after_entry_via_written_analysis():
+    # Poza în sine (id/hash/nume fișier) nu intră niciodată în context;
+    # analiza scrisă (OCR real când există) ajunge la comisie abia la
+    # intrarea în sală, în copii, ca în metodologia oficială.
     photo = decode_photo_data_url(data_url("image/jpeg", JPEG), "secret-notite.jpg")
-    ctx = unseen_text_context(TEXTS[0])
-    for marker in (photo.photo_id, photo.sha256[:16], "secret-notite", "OCR"):
-        assert marker not in ctx
+    before = unseen_text_context(TEXTS[0], written_analysis="analiza din poza", entered=False)
+    after = unseen_text_context(TEXTS[0], written_analysis="analiza din poza", entered=True)
+    for marker in (photo.photo_id, photo.sha256[:16], "secret-notite"):
+        assert marker not in before and marker not in after
+    assert "analiza din poza" not in before
+    assert "analiza din poza" in after
