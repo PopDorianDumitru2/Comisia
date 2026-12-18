@@ -94,6 +94,15 @@ h1 {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
 }
 .member img.poster { z-index: 0; }
+/* Loopuri de ascultare (idle/nodding/notes/thinking, rotație aleatorie):
+   două video suprapuse peste poster, sub posterul neutru și sub avatarul
+   live; doar cel din față e vizibil, trecerea e crossfade. */
+.member video.member-loop {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  z-index: 1; opacity: 0; transition: opacity 600ms ease; pointer-events: none;
+}
+.member video.member-loop.loop-front { opacity: 1; }
+.member:not(.active) video.member-loop { filter: brightness(.94); }
 .member img.neutral-poster {
   z-index: 2; opacity: 0; transition: opacity var(--crossfade) ease; pointer-events: none;
 }

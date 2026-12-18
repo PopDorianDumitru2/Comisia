@@ -97,6 +97,113 @@ function memberById(id) {
   return MEMBERS.find((member) => member.id === id) || MEMBERS.find((m) => m.id === "presedinte");
 }
 
+// Loopuri de ascultare per membru: idle (aproape nemișcat, doar clipit),
+// nodding (varianta inițială, loops/{asset}.mp4), notes (scrie notițe),
+// thinking (privește în lături, își atinge bărbia). Rotație aleatorie
+// ponderată la fiecare ciclu, cu idle dominant, ca membrii să nu dea din
+// cap constant și nici sincron. Victor: assetul de loop e membru-tacut,
+// deși felia de scaun e seat-profesor.jpg.
+const LOOP_VARIANTS = [
+  { suffix: "-idle", weight: 55 },
+  { suffix: "", weight: 15 }, // nodding
+  { suffix: "-notes", weight: 15 },
+  { suffix: "-thinking", weight: 15 },
+];
+const LOOP_ASSET = { profesor: "membru-tacut" };
+
+function loopSrc(member, suffix) {
+  return `assets/loops/${LOOP_ASSET[member.asset] || member.asset}${suffix}.mp4`;
+}
+
+function pickLoopVariant(currentSuffix = null) {
+  const total = LOOP_VARIANTS.reduce((sum, v) => sum + v.weight, 0);
+  let roll = Math.random() * total;
+  let picked = LOOP_VARIANTS[0];
+  for (const variant of LOOP_VARIANTS) {
+    roll -= variant.weight;
+    if (roll <= 0) { picked = variant; break; }
+  }
+  // O variantă activă (nodding/notes/thinking) nu se repetă imediat;
+  // idle poate urma după idle — tocmai asta e calmul căutat.
+  if (picked.suffix !== "-idle" && picked.suffix === currentSuffix) {
+    picked = LOOP_VARIANTS[0];
+  }
+  return picked.suffix;
+}
+
+// Două elemente <video> suprapuse per scaun, sub posterul neutru și sub
+// slotul avatarului live: unul redă, celălalt preîncarcă următoarea
+// variantă; la final de ciclu facem crossfade între ele. Fără atributul
+// loop — ciclul e condus de evenimentul ended, ca să putem roti varianta.
+// Desincronizare: variantă inițială aleatorie + offset aleatoriu în clip.
+function startMemberLoop(memberElement, member) {
+  const videos = [...memberElement.querySelectorAll("video.member-loop")];
+  if (videos.length !== 2) return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  let front = 0;
+  let currentSuffix = pickLoopVariant();
+  const play = (video, seekRandom = false) => {
+    video.muted = true;
+    if (seekRandom) {
+      video.addEventListener("loadedmetadata", () => {
+        if (Number.isFinite(video.duration) && video.duration > 0) {
+          video.currentTime = Math.random() * video.duration * 0.8;
+        }
+      }, { once: true });
+    }
+    video.play?.().catch(() => { /* posterul rămâne vizibil dedesubt */ });
+  };
+  let nextSuffix = pickLoopVariant(currentSuffix);
+  const preloadBack = () => {
+    const back = videos[1 - front];
+    back.dataset.suffix = nextSuffix;
+    back.src = loopSrc(member, nextSuffix);
+    back.load?.();
+  };
+  videos[front].dataset.suffix = currentSuffix;
+  videos[front].src = loopSrc(member, currentSuffix);
+  videos[front].classList.add("loop-front");
+  play(videos[front], true);
+  preloadBack();
+  videos.forEach((video, index) => {
+    video.addEventListener("ended", () => {
+      if (index !== front) return;
+      const back = videos[1 - front];
+      const swap = () => {
+        back.classList.add("loop-front");
+        videos[front].classList.remove("loop-front");
+        front = 1 - front;
+        currentSuffix = nextSuffix;
+        nextSuffix = pickLoopVariant(currentSuffix);
+        play(back);
+        preloadBack();
+      };
+      if (back.readyState >= 2) {
+        swap();
+      } else {
+        back.addEventListener("canplay", swap, { once: true });
+        // Plasă de siguranță: dacă următorul clip nu se încarcă, repornim
+        // varianta curentă în loc să rămânem pe un cadru înghețat.
+        window.setTimeout(() => {
+          if (videos[front].ended && !back.classList.contains("loop-front")) {
+            videos[front].currentTime = 0;
+            play(videos[front]);
+          }
+        }, 1200);
+      }
+    });
+    // Clip lipsă/corupt: cădem pe idle, apoi pe poster (fără buclă de erori).
+    video.addEventListener("error", () => {
+      if (video.dataset.suffix !== "-idle" && index === front) {
+        currentSuffix = "-idle";
+        video.dataset.suffix = "-idle";
+        video.src = loopSrc(member, "-idle");
+        play(video);
+      }
+    }, true);
+  });
+}
+
 function renderMembers() {
   // O singură scenă continuă (fotografia comisia-5.webp dedesubt); fiecare
   // membru e doar regiunea scaunului lui peste fotografie: felia identică
@@ -104,11 +211,17 @@ function renderMembers() {
   membersEl.innerHTML = MEMBERS.map((member) => `
     <article class="member" data-member="${member.id}">
       <img class="poster" src="assets/seat-${member.asset}.jpg" alt="" aria-hidden="true" />
+      <video class="member-loop" muted autoplay playsinline preload="auto" poster="assets/seat-${member.asset}.jpg" aria-hidden="true"></video>
+      <video class="member-loop" muted playsinline preload="auto" aria-hidden="true"></video>
       <img class="neutral-poster" src="assets/seat-${member.asset}.jpg" alt="" aria-hidden="true" />
       <div class="avatar-slot" aria-hidden="true"></div>
       <div class="member-label"><strong><span class="fn">${member.name.split(" ")[0]} </span>${member.name.split(" ").slice(1).join(" ")}</strong><span>${member.role.replace("Judecător, președinta comisiei", "Judecător · președinte")}</span></div>
     </article>
   `).join("");
+  MEMBERS.forEach((member) => {
+    const el = membersEl.querySelector(`[data-member="${member.id}"]`);
+    if (el) startMemberLoop(el, member);
+  });
   setActive(activeId, "prezentare");
 }
 
