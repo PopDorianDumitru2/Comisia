@@ -74,6 +74,24 @@ def create_livekit_token(settings: Settings, room: str, identity: str, name: str
     return f"{signing_input}.{_b64url(signature)}"
 
 
+def is_authorized(authorization: str | None, access_code: str) -> bool:
+    """Basic Auth cu parolă = codul de acces (utilizatorul e ignorat).
+
+    Fără cod setat (rulare locală) totul e permis. Cu cod setat, fără
+    header valid nu se servește nimic în afară de /api/health.
+    """
+    if not access_code:
+        return True
+    if not authorization or not authorization.startswith("Basic "):
+        return False
+    try:
+        decoded = base64.b64decode(authorization[6:], validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return False
+    _, _, password = decoded.partition(":")
+    return hmac.compare_digest(password, access_code)
+
+
 def _make_gate(settings: Settings) -> SessionGate:
     return SessionGate(
         max_concurrent=settings.max_concurrent_sessions,
@@ -93,8 +111,19 @@ class Handler(BaseHTTPRequestHandler):
     notes_photos = NotesPhotoStore()
     ANAM_MAX_STARTS_PER_TICKET = 40
 
+    def _require_auth(self) -> bool:
+        if is_authorized(self.headers.get("Authorization"), self.settings.access_code):
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Comisia"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
     def do_GET(self) -> None:  # noqa: N802 - API http.server
         parsed = urlparse(self.path)
+        if parsed.path != "/api/health" and not self._require_auth():
+            return
         if parsed.path == "/api/health":
             self._json({"ok": True, "mock": self.settings.mock})
             return
@@ -174,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
         self._static(parsed.path)
 
     def do_POST(self) -> None:  # noqa: N802 - API http.server
+        if not self._require_auth():
+            return
         parsed = urlparse(self.path)
         if parsed.path not in (
             "/api/session/acquire",
@@ -392,8 +423,8 @@ def main() -> None:
     settings = Settings.from_env()
     Handler.settings = settings
     Handler.gate = _make_gate(settings)
-    server = ThreadingHTTPServer(("127.0.0.1", settings.token_port), Handler)
-    print(f"Comisia Live frontend: http://127.0.0.1:{settings.token_port}")
+    server = ThreadingHTTPServer((settings.host, settings.token_port), Handler)
+    print(f"Comisia Live frontend: http://{settings.host}:{settings.token_port}")
     print("Mod mock activ." if settings.mock else "Mod live: tokenurile includ dispatch către agent.")
     server.serve_forever()
 

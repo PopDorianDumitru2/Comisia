@@ -16,7 +16,7 @@ function evidenceHtml(evidence) {
   return `<ul class="evidence">${evidence.map((e) => `
     <li class="evidence-${escapeHtml(e.kind)}">
       <blockquote>„${escapeHtml(e.quote)}”</blockquote>
-      <p>${e.kind === "risk" ? "⚠" : "✓"} ${escapeHtml(e.note)}
+      <p>${e.kind === "risk" ? "Risc. " : "Punct tare. "}${escapeHtml(e.note)}
       <span class="fineprint">(${escapeHtml(e.stage_label || e.stage || "")}${e.turn_index != null ? ` · <a href="#transcript-${e.turn_index}">vezi în transcript</a>` : ""})</span></p>
     </li>`).join("")}</ul>`;
 }

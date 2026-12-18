@@ -35,6 +35,8 @@ class Settings:
     agent_name: str
     room_prefix: str
     token_port: int
+    host: str
+    access_code: str
     livekit_url: str
     livekit_api_key: str
     livekit_api_secret: str
@@ -79,7 +81,16 @@ class Settings:
             seed=int(seed_raw) if seed_raw else None,
             agent_name=os.getenv("COMISIA_AGENT_NAME", "comisia-agent"),
             room_prefix=os.getenv("COMISIA_ROOM_PREFIX", "comisia"),
-            token_port=int(os.getenv("COMISIA_TOKEN_PORT", "8765")),
+            # Platformele de deploy (Render/Railway/Fly) dau portul prin PORT.
+            token_port=_clamped_int(
+                os.getenv("PORT") or os.getenv("COMISIA_TOKEN_PORT"), 8765, 1, 65535
+            ),
+            # Local rămâne 127.0.0.1; în container/deploys se setează 0.0.0.0.
+            host=os.getenv("COMISIA_HOST", "127.0.0.1").strip() or "127.0.0.1",
+            # Cod de acces opțional (parolă Basic Auth). Obligatoriu practic
+            # la deploy public: fără el oricine poate consuma minute Anam/
+            # ElevenLabs pe contul proprietarului.
+            access_code=os.getenv("COMISIA_ACCESS_CODE", "").strip(),
             livekit_url=os.getenv("LIVEKIT_URL", ""),
             livekit_api_key=os.getenv("LIVEKIT_API_KEY", ""),
             livekit_api_secret=os.getenv("LIVEKIT_API_SECRET", ""),

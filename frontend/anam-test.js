@@ -8,7 +8,7 @@ const MEMBERS = [
   ["judecator-civil", "Mara Ionescu · Judecător", "judecator-civil"],
   ["presedinte", "Elena Vasilescu · Judecător, președinte", "presedinte"],
   ["procuror", "Andrei Petrescu · Procuror", "procuror"],
-  ["profesor", "Victor Stan · Profesor universitar", "membru-tacut"],
+  ["profesor", "Victor Stan · Profesor universitar", "profesor"],
 ];
 
 const seatsEl = document.querySelector("#seats");
@@ -37,12 +37,14 @@ function log(text) {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
-seatsEl.innerHTML = MEMBERS.map(([id, label, asset]) => `
+seatsEl.innerHTML = MEMBERS.map(([id, label]) => {
+  const [name, role] = label.split(" · ");
+  return `
   <article class="seat" data-seat="${id}">
-    <img class="loop-img" src="assets/${asset}.jpg" alt="${label}" />
     <div class="avatar-slot"></div>
-    <span class="tag">${label}</span>
-  </article>`).join("");
+    <span class="tag"><strong><span class="fn">${name.split(" ")[0]} </span>${name.split(" ").slice(1).join(" ")}</strong><span>${role}</span></span>
+  </article>`;
+}).join("");
 
 const anam = new AnamSeatManager({
   getSeat: (id) => {
@@ -105,6 +107,8 @@ async function ensureGate() {
 }
 
 async function start(memberId) {
+  document.querySelectorAll(".seat").forEach((el) =>
+    el.classList.toggle("active", el.dataset.seat === memberId));
   const ticket = await ensureGate();
   if (!config.mock && !ticket) return;
   statusEl.textContent = `Pornesc ${memberId}…`;

@@ -16,60 +16,10 @@
       <div class="status" id="status">Mod mock pregătit</div>
     </header>
 
-    <!-- Sala de așteptare: scenă CSS/SVG generică de instituție juridică
-         românească (nu fotografii ale unui interior real INM). Slot de
-         asset: înlocuiește .waiting-scene cu o imagine generată
-         (assets/sala-asteptare.webp) când există, păstrând overlay-ul. -->
+    <!-- Sala de așteptare: fotografie generică de instituție juridică
+         românească (nu interiorul real INM), legendă dedesubt. -->
     <section class="waiting-hall" id="waitingHall" aria-label="Sala de așteptare">
-      <div class="waiting-scene" aria-hidden="true">
-        <svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" role="img">
-          <defs>
-            <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#e8e0cf"/><stop offset=".72" stop-color="#cfc2a8"/><stop offset="1" stop-color="#a89472"/>
-            </linearGradient>
-            <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#8a7a5c"/><stop offset="1" stop-color="#5d4f38"/>
-            </linearGradient>
-            <linearGradient id="door" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#4a3421"/><stop offset=".5" stop-color="#63462c"/><stop offset="1" stop-color="#3d2b1a"/>
-            </linearGradient>
-          </defs>
-          <rect width="1200" height="400" fill="url(#wall)"/>
-          <rect y="400" width="1200" height="120" fill="url(#floor)"/>
-          <g stroke="#b7a888" stroke-width="2"><path d="M0 400 L1200 400"/><path d="M150 520 L430 400 M1050 520 L770 400 M600 520 L600 400"/></g>
-          <!-- coloane -->
-          <g fill="#ded2ba" stroke="#b3a284"><rect x="70" y="40" width="54" height="360"/><rect x="1076" y="40" width="54" height="360"/><rect x="58" y="28" width="78" height="18"/><rect x="1064" y="28" width="78" height="18"/></g>
-          <!-- ferestre înalte -->
-          <g fill="#cfe0e4" stroke="#8d7c5c" stroke-width="4"><rect x="190" y="70" width="120" height="230"/><rect x="890" y="70" width="120" height="230"/></g>
-          <g stroke="#8d7c5c" stroke-width="3"><path d="M250 70 V300 M190 185 H310 M950 70 V300 M890 185 H1010"/></g>
-          <!-- ușa sălii de interviu -->
-          <g class="hall-door">
-            <rect x="500" y="90" width="200" height="310" fill="url(#door)" stroke="#2e2013" stroke-width="5"/>
-            <rect x="522" y="118" width="156" height="104" fill="none" stroke="#7d5c39" stroke-width="4"/>
-            <rect x="522" y="248" width="156" height="118" fill="none" stroke="#7d5c39" stroke-width="4"/>
-            <circle cx="676" cy="252" r="8" fill="#c9a45c"/>
-            <rect x="528" y="52" width="144" height="30" rx="4" fill="#2e2a24"/>
-            <text x="600" y="72" text-anchor="middle" fill="#e8dcc4" font-family="Georgia,serif" font-size="15" letter-spacing="2">SALA DE INTERVIU</text>
-          </g>
-          <!-- ceas de perete -->
-          <g><circle cx="600" cy="150" r="0" fill="none"/><circle cx="408" cy="120" r="34" fill="#f4efe6" stroke="#6b5a40" stroke-width="5"/><path d="M408 120 L408 98 M408 120 L424 130" stroke="#333" stroke-width="4" stroke-linecap="round"/></g>
-          <!-- avizier -->
-          <g><rect x="770" y="96" width="96" height="128" fill="#7a6a4e" stroke="#57492f" stroke-width="4"/><rect x="782" y="108" width="72" height="46" fill="#f1ead9"/><rect x="782" y="162" width="72" height="46" fill="#e6dcc4"/><path d="M790 122 H846 M790 134 H838 M790 176 H846 M790 188 H830" stroke="#9a8a68" stroke-width="3"/></g>
-          <!-- bănci de așteptare -->
-          <g fill="#5d4630" stroke="#3d2c1c" stroke-width="3">
-            <rect x="120" y="352" width="270" height="18" rx="4"/><rect x="132" y="370" width="16" height="42"/><rect x="362" y="370" width="16" height="42"/>
-            <rect x="810" y="352" width="270" height="18" rx="4"/><rect x="822" y="370" width="16" height="42"/><rect x="1052" y="370" width="16" height="42"/>
-          </g>
-          <g fill="#6e5439"><rect x="120" y="318" width="270" height="12" rx="4"/><rect x="810" y="318" width="270" height="12" rx="4"/></g>
-          <!-- siluete discrete de candidați în așteptare -->
-          <g fill="#4c4438" opacity=".82">
-            <circle cx="205" cy="292" r="17"/><path d="M182 352 q4-44 23-44 q19 0 23 44 z"/>
-            <circle cx="315" cy="296" r="15"/><path d="M295 352 q3-40 20-40 q17 0 20 40 z"/>
-            <circle cx="905" cy="294" r="16"/><path d="M883 352 q4-42 22-42 q18 0 22 42 z"/>
-          </g>
-          <rect x="0" y="392" width="1200" height="10" fill="#7d6c4e"/>
-        </svg>
-      </div>
+      <div class="waiting-scene" aria-hidden="true"><img src="public/assets/sala-asteptare.webp" alt="" /></div>
       <div class="waiting-overlay">
         <p class="waiting-eyebrow">Institutul Național al Magistraturii · proba interviului (simulare)</p>
         <h2 id="waitingTitle">Sala de așteptare</h2>
@@ -83,8 +33,11 @@
     </section>
 
     <section class="room" aria-label="Sala comisiei">
-      <div class="members" id="members"></div>
-      <div class="table-line"></div>
+      <div class="scene">
+        <img class="scene-photo" src="assets/comisia-5.webp"
+             alt="Cei cinci membri ai comisiei, așezați într-o linie la masa lungă, văzuți din scaunul candidatului" />
+        <div class="members" id="members"></div>
+      </div>
       <div class="candidate-note">
         <span id="stageLabel">Etapa: prezentare</span>
         <strong id="activeLabel">Elena Vasilescu · Președinta comisiei</strong>
@@ -93,7 +46,7 @@
 
     <section class="panel">
       <div class="controls">
-        <button id="mockButton" type="button">Pornește demo mock</button>
+        <button id="mockButton" type="button" class="primary">Pornește demo mock</button>
         <button id="liveButton" type="button">Conectează live</button>
         <button id="muteButton" type="button" disabled>Microfon: pornit</button>
         <button id="endButton" type="button" disabled>Încheie</button>

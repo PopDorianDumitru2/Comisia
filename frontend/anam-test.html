@@ -5,53 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Comisia — test Anam (2 fețe)</title>
   <link rel="stylesheet" href="styles.css" />
-  <style>
-    .seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-    .seat { position: relative; aspect-ratio: 3/4; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #000; }
-    .seat img.loop-img, .seat .avatar-slot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .seat .avatar-slot { opacity: 0; transition: opacity 250ms ease; }
-    .seat.avatar-on .avatar-slot { opacity: 1; }
-    .seat video.avatar-live { width: 100%; height: 100%; object-fit: cover; }
-    .seat .tag { position: absolute; left: 10px; bottom: 10px; z-index: 2; background: rgba(0,0,0,.65); padding: 6px 10px; border-radius: 999px; font-size: 13px; }
-    .banner { border: 1px solid var(--gold); border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
-  </style>
 </head>
 <body>
   <main class="shell">
     <header class="topbar">
       <div>
-        <p class="eyebrow">Test Anam + ElevenLabs</p>
-        <h1 style="font-size:42px">Două fețe live</h1>
+        <p class="eyebrow">Simulator de antrenament · INM — test tehnic</p>
+        <h1>Comisia</h1>
       </div>
       <div class="status" id="status">Se încarcă configurația…</div>
     </header>
     <div class="banner" id="banner" hidden></div>
     <section class="panel" id="flowPanel">
-      <h2 style="margin:0 0 8px">Flux ca în proba reală</h2>
-      <p class="fineprint" style="margin-top:0">Ordine oficială: sosire (fișă depusă) → bilet extras + pregătire scrisă
+      <h2>Flux ca în proba reală</h2>
+      <p class="fineprint">Ordine oficială: sosire (fișă depusă) → bilet extras + pregătire scrisă
       30 de minute în sala de așteptare (fără a ocupa locul de sesiune) → coadă pentru sală, când decizi tu →
       intrare (copiile analizei scrise la comisie) → deschidere formală → 1. prezentare → 2. susținerea orală a analizei
       → 3. speță de etică citită de comisie → deliberare → raport. Nicio notă/feedback în timpul interviului.</p>
-      <div id="stageTracker" class="status">Etapa: neînceput</div>
+      <div id="stageTracker" class="fineprint">Etapa: neînceput</div>
       <form id="sheetForm">
-        <label>Nume și prenume <input name="nume" style="width:100%"></label>
-        <label>Studii / facultate / an <input name="studii" style="width:100%"></label>
-        <label>Experiență relevantă <textarea name="experienta" rows="2" style="width:100%"></textarea></label>
-        <label>Funcția vizată și de ce <textarea name="functie" rows="2" style="width:100%"></textarea></label>
-        <label>Realizări relevante <textarea name="realizari" rows="2" style="width:100%"></textarea></label>
+        <label>Nume și prenume <input name="nume"></label>
+        <label>Studii / facultate / an <input name="studii"></label>
+        <label>Experiență relevantă <textarea name="experienta" rows="2"></textarea></label>
+        <label>Funcția vizată și de ce <textarea name="functie" rows="2"></textarea></label>
+        <label>Realizări relevante <textarea name="realizari" rows="2"></textarea></label>
       </form>
-      <div class="controls" style="margin-top:10px">
+      <div class="controls">
         <button type="button" id="startInterviewBtn">Sosire: depune fișa, extrage biletul, începe pregătirea</button>
         <button type="button" id="ethicsBtn">Partea 3: comisia citește speța de etică</button>
         <button type="button" id="deliberateBtn">Încheie: deliberare → raport</button>
-        <span class="status" id="delibTimer" hidden></span>
+        <span class="fineprint" id="delibTimer" hidden></span>
       </div>
-      <blockquote id="ethicsCase" style="font-size:18px;line-height:1.5" hidden></blockquote>
+      <blockquote id="ethicsCase" hidden></blockquote>
     </section>
-    <section class="seats" id="seats"></section>
+    <section class="room" aria-label="Sala comisiei">
+      <div class="scene">
+        <img class="scene-photo" src="assets/comisia-5.webp"
+             alt="Cei cinci membri ai comisiei, așezați într-o linie la masa lungă, văzuți din scaunul candidatului" />
+        <div class="seats" id="seats"></div>
+      </div>
+    </section>
     <section class="panel" id="textPanel">
-      <h2 style="margin:0 0 8px">Text la prima vedere</h2>
-      <p class="fineprint" style="margin-top:0">
+      <h2>Text la prima vedere</h2>
+      <p class="fineprint">
         Ca în probă: extragi biletul în sala de așteptare și pregătești analiza
         în scris, cu cronometrul limitei oficiale de 30 de minute
         (<code>COMISIA_TEXT_PREP_SECONDS</code>, implicit 1800). Pregătirea nu ocupă
@@ -61,22 +57,21 @@
       </p>
       <div class="controls">
         <button type="button" id="drawTextBtn">Extrage textul</button>
-        <span class="status" id="prepTimer" hidden></span>
+        <span class="fineprint" id="prepTimer" hidden></span>
       </div>
       <div id="prepBox" hidden>
-        <blockquote id="unseenText" style="font-size:20px;line-height:1.5;margin:14px 0"></blockquote>
+        <blockquote id="unseenText"></blockquote>
         <p class="fineprint" id="unseenMeta"></p>
         <label for="prepNotes">Notițe de pregătire (teză · argumente · contraargument · concluzie)</label>
-        <textarea id="prepNotes" rows="7" style="width:100%;margin-top:6px"
+        <textarea id="prepNotes" rows="7"
           placeholder="Scrie-ți analiza aici, în sala de așteptare. La intrarea în sală, copiile analizei scrise ajung la comisie, ca în proba reală."></textarea>
-        <div class="photo-notes" style="margin-top:14px">
+        <div class="photo-notes">
           <label for="notesPhotoInput">Sau fotografiază notițele scrise de mână (nu ești obligat să tastezi)</label>
-          <input type="file" id="notesPhotoInput" accept="image/*" capture="environment" style="display:block;margin-top:6px">
-          <img id="notesPhotoPreview" alt="Previzualizare notițe fotografiate" hidden
-               style="max-width:320px;max-height:240px;border-radius:12px;margin-top:10px;border:1px solid var(--line)">
+          <input type="file" id="notesPhotoInput" accept="image/*" capture="environment">
+          <img id="notesPhotoPreview" alt="Previzualizare notițe fotografiate" hidden style="max-width:320px;max-height:240px;margin-top:10px;border:1px solid var(--line-strong)">
           <p class="fineprint" id="notesPhotoStatus">La intrarea în sală, copiile analizei scrise (inclusiv din poză, prin OCR când e disponibil) ajung la comisie, ca în proba reală.</p>
         </div>
-        <div class="controls" style="margin-top:10px">
+        <div class="controls">
           <button type="button" id="presentBtn">Am terminat — intru în coadă pentru sală</button>
         </div>
       </div>

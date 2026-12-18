@@ -45,3 +45,19 @@ def test_av_sync_default_and_clamp(monkeypatch):
     assert Settings.from_env().av_sync_ms == 1000
     monkeypatch.setenv("COMISIA_AV_SYNC_MS", "nu-i-numar")
     assert Settings.from_env().av_sync_ms == 150
+
+
+def test_deploy_host_port_and_access_code(monkeypatch):
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.delenv("COMISIA_HOST", raising=False)
+    monkeypatch.delenv("COMISIA_ACCESS_CODE", raising=False)
+    monkeypatch.setenv("COMISIA_TOKEN_PORT", "9000")
+    settings = Settings.from_env()
+    assert (settings.host, settings.token_port, settings.access_code) == ("127.0.0.1", 9000, "")
+
+    # PORT (platforma de deploy) câștigă în fața COMISIA_TOKEN_PORT.
+    monkeypatch.setenv("PORT", "10000")
+    monkeypatch.setenv("COMISIA_HOST", "0.0.0.0")
+    monkeypatch.setenv("COMISIA_ACCESS_CODE", " cod-secret ")
+    settings = Settings.from_env()
+    assert (settings.host, settings.token_port, settings.access_code) == ("0.0.0.0", 10000, "cod-secret")

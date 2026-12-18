@@ -8,7 +8,7 @@ const MEMBERS = [
   { id: "judecator-civil", name: "Mara Ionescu", role: "Judecător", pan: -0.4, asset: "judecator-civil" },
   { id: "presedinte", name: "Elena Vasilescu", role: "Judecător, președinta comisiei", pan: 0, asset: "presedinte" },
   { id: "procuror", name: "Andrei Petrescu", role: "Procuror", pan: 0.4, asset: "procuror" },
-  { id: "profesor", name: "Victor Stan", role: "Profesor universitar", pan: 0.8, asset: "membru-tacut" },
+  { id: "profesor", name: "Victor Stan", role: "Profesor universitar", pan: 0.8, asset: "profesor" },
 ];
 
 const membersEl = document.querySelector("#members");
@@ -98,15 +98,15 @@ function memberById(id) {
 }
 
 function renderMembers() {
+  // O singură scenă continuă (fotografia comisia-5.webp dedesubt); fiecare
+  // membru e doar regiunea scaunului lui peste fotografie: felia identică
+  // din poză ca poster neutru + slotul avatarului live aliniat pe scaun.
   membersEl.innerHTML = MEMBERS.map((member) => `
     <article class="member" data-member="${member.id}">
-      <img class="poster" src="assets/${member.asset}.jpg" alt="${member.name}, ${member.role}" />
-      <video class="loop" src="assets/loops/${member.asset}.mp4" poster="assets/${member.asset}.jpg"
-        autoplay muted loop playsinline preload="metadata"></video>
-      <img class="neutral-poster" src="assets/${member.asset}.jpg" alt="" aria-hidden="true" />
+      <img class="poster" src="assets/seat-${member.asset}.jpg" alt="" aria-hidden="true" />
+      <img class="neutral-poster" src="assets/seat-${member.asset}.jpg" alt="" aria-hidden="true" />
       <div class="avatar-slot" aria-hidden="true"></div>
-      <div class="state">ascultă</div>
-      <div class="member-label"><strong>${member.name}</strong><span>${member.role}</span></div>
+      <div class="member-label"><strong><span class="fn">${member.name.split(" ")[0]} </span>${member.name.split(" ").slice(1).join(" ")}</strong><span>${member.role.replace("Judecător, președinta comisiei", "Judecător · președinte")}</span></div>
     </article>
   `).join("");
   setActive(activeId, "prezentare");
@@ -122,8 +122,6 @@ function setActive(id, stage = null, nextId = null) {
     // Pre-warm: următorul membru probabil se „așază” în poza neutră peste
     // loop, ca intrarea avatarului să nu fie un salt de postură.
     el.classList.toggle("prewarm", el.dataset.member === prewarmId);
-    const state = el.querySelector(".state");
-    if (state) state.textContent = isActive ? "vorbește" : (["psiholog", "judecator-civil"].includes(el.dataset.member) ? "notează" : "ascultă");
   });
   activeLabel.textContent = `${active.name} · ${active.role}`;
   if (stage) stageLabel.textContent = `Etapa: ${stage}`;
