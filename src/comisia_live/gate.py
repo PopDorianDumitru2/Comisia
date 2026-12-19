@@ -172,7 +172,8 @@ class SessionGate:
         stale = [
             entry
             for entry in list(self._active.values()) + list(self._queue)
-            if now - entry.last_seen_at > self.heartbeat_timeout_seconds
+            # în coadă tabul poate fi în fundal, unde browserul rărește cererile
+            if now - entry.last_seen_at > self.heartbeat_timeout_seconds * (1 if entry.ticket_id in self._active else 4)
         ]
         for entry in stale:
             self._remove(entry)

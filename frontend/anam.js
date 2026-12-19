@@ -13,15 +13,24 @@
 // switchTo() sau când agentul apelează client tool-ul `switch_face`
 // (trebuie adăugat în dashboardul ElevenLabs pe fiecare agent).
 
+import { startSimliSeat } from "./simli.js";
+
 const SDK_URL = "https://cdn.jsdelivr.net/npm/@anam-ai/js-sdk@latest/+esm";
+// Ruta comună pentru fețe: serverul alege furnizorul (COMISIA_FACE_PROVIDER).
+const FACE_SESSION_URL = "/api/face/session";
 
 export class FakeAnamClient {
   // Client fals pentru mock: nu atinge rețeaua, doar marchează slotul.
-  constructor(memberId, seat) {
+  // Dacă primește replica directorului, o „rostește” ca mesaj text complet,
+  // ca fluxul interviului să poată fi parcurs fără minute consumate.
+  constructor(memberId, seat, provider = "anam", { firstLine = "", onMessage = null } = {}) {
     this.memberId = memberId;
+    this.provider = provider;
     this.seat = seat;
     this.stopped = false;
     this.listeners = new Map();
+    this.firstLine = firstLine;
+    this.onMessage = onMessage;
   }
   addListener(event, fn) { this.listeners.set(event, fn); }
   removeListener(event) { this.listeners.delete(event); }
@@ -29,10 +38,18 @@ export class FakeAnamClient {
   async streamToVideoElement() {
     const badge = document.createElement("div");
     badge.className = "mock-avatar";
-    badge.textContent = `MOCK ANAM · ${this.memberId}`;
+    badge.textContent = `MOCK ${this.provider.toUpperCase()} · ${this.memberId}`;
     this.seat.slot.replaceChildren(badge);
     this.seat.show();
+    if (this.firstLine && this.onMessage) {
+      const id = `mock-${this.memberId}-${Date.now()}`;
+      setTimeout(() => {
+        if (!this.stopped) this.onMessage({ id, role: "persona", content: this.firstLine, endOfSpeech: true });
+      }, 300);
+    }
   }
+  muteInputAudio() {}
+  unmuteInputAudio() {}
   async stopStreaming() {
     this.stopped = true;
     this.seat.hide(true);
@@ -41,6 +58,7 @@ export class FakeAnamClient {
 
 export class AnamSeatManager {
   constructor({
+    nameOf = (id) => id,   // numele membrului, pentru firul discuției
     getSeat,               // (memberId) -> { slot, show(), hide(remove) }
     fetchFn = (...args) => fetch(...args),
     clientFactory = null,  // injectabil pentru teste
@@ -51,6 +69,8 @@ export class AnamSeatManager {
     onError = () => {},
   }) {
     this.getSeat = getSeat;
+    this.nameOf = nameOf;
+    this.stage = ""; // partea probei, dată de director; însoțește fiecare replică
     this.fetchFn = fetchFn;
     this.clientFactory = clientFactory;
     this.onTranscript = onTranscript;
@@ -61,6 +81,7 @@ export class AnamSeatManager {
     this.currentMember = null;
     this.client = null;
     this.attempt = 0;
+    this.streamWork = Promise.resolve();
     this.transcript = []; // pentru context_summary la următorul tur
     this.extraContext = ""; // text la prima vedere + analiza scrisă (după intrare)
     this.sheetContext = ""; // fișa de prezentare, depusă la sosire
@@ -122,81 +143,113 @@ export class AnamSeatManager {
 
   setEthicsContext(caseObj) {
     this.ethicsContext = caseObj
-      ? `ETAPA: speța de etică profesională (i se citește candidatului). Speța: ${caseObj.text} ` +
-        "Lasă candidatul să analizeze oral, apoi întreabă despre problemă, persoane afectate, " +
+      ? `ETAPA: speța de etică profesională. Speța a fost deja citită candidatului de președintă; nu o reciti: ${caseObj.text} ` +
+        "Întreabă despre problemă, persoane afectate, " +
         "valori în conflict, regulă aplicabilă, decizie și măsuri concrete. " +
         "Fără note/feedback în timpul interviului."
       : "";
   }
 
   contextSummary() {
-    const asked = [];
-    const claims = [];
-    const seen = new Set();
-    for (const line of this.transcript) {
-      const text = String(line.content || "").trim();
-      if (!text) continue;
-      const key = text.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (line.role === "user") claims.push(text);
-      else asked.push(text);
-    }
+    // Discuția în ordine, cu nume: membrii se pot lega unii de alții.
+    const lines = this.transcript
+      .map((line) => [line.role === "user" ? "Candidatul" : this.nameOf(line.member_id), String(line.content || "").replace(/\s+/g, " ").trim()])
+      .filter(([, text]) => text && !/^mulțumesc\.?$/i.test(text))
+      .map(([who, text]) => `${who}: ${text.length > 420 ? `${text.slice(0, 420)}…` : text}`);
     // Înainte de intrarea în sală, fișa și analiza scrisă NU sunt la comisie.
     const sheet = this.enteredRoom ? this.sheetContext : "";
     const extra = this.enteredRoom ? this.extraContext : "";
-    if (!asked.length && !claims.length && !extra && !sheet && !this.ethicsContext) return "";
-    const parts = [];
-    if (sheet) parts.push(sheet);
-    if (extra) parts.push(extra);
-    if (this.ethicsContext) parts.push(this.ethicsContext);
-    if (asked.length) {
-      parts.push("Întrebări deja puse (NU le repeta, nici reformulate):");
-      asked.slice(-15).forEach((q, i) => parts.push(`${i + 1}. ${q}`));
+    const material = this.stage === "etica" ? [this.ethicsContext, sheet]
+      : this.stage === "text" ? [extra, sheet] : [sheet, extra];
+    const head = material.filter(Boolean).join("\n").slice(0, 2200);
+    if (!lines.length) return head;
+    const title = "Discuția de până acum, în ordine (nu repeta întrebările deja puse, nici reformulate):";
+    let room = 4000 - head.length - title.length - 2;
+    const recent = [];
+    for (const line of lines.reverse()) { // cele mai noi replici au prioritate
+      if (line.length + 1 > room) break;
+      recent.unshift(line);
+      room -= line.length + 1;
     }
-    if (claims.length) {
-      parts.push("Afirmații ale candidatului (revino doar pentru contradicții/precizări, citându-l):");
-      claims.slice(-10).forEach((c) => parts.push(`- ${c}`));
-    }
-    return parts.join("\n").slice(0, 4000);
+    return [head, title, ...recent].filter(Boolean).join("\n");
+  }
+
+  // Un fragment de mesaj (stream Anam) sau un mesaj complet (Simli, mock):
+  // se adaugă la transcript, lipit de mesajul cu același id.
+  receive(evt, memberId = this.currentMember) {
+    // Închiderea unei replici întrerupte vine după vorbele candidatului.
+    const line = this.transcript.findLast((l) => l.id === evt.id);
+    if (line) line.content += evt.content;
+    else this.transcript.push({ id: evt.id, role: evt.role, content: evt.content, member_id: evt.role === "user" ? "" : (memberId || ""), stage: this.stage || "" });
+    this.onTranscript(evt, memberId);
+  }
+
+  setMicMuted(muted) {
+    const client = this.client;
+    if (!client) return;
+    try {
+      if (muted) client.muteInputAudio?.();
+      else client.unmuteInputAudio?.();
+    } catch { /* clientul nu suportă */ }
   }
 
   async stop() {
     this.attempt += 1;
+    await this.#stopStream();
+  }
+
+  async #stopStream() {
     const client = this.client;
     const member = this.currentMember;
     this.client = null;
     this.currentMember = null;
     if (client) {
-      try { await client.stopStreaming(); } catch { /* deja închis */ }
+      // ultimul cadru rămâne pe scaun cât se stinge avatarul (vezi app.js)
+      if (member) this.getSeat(member)?.freeze?.();
+      // Clientul real nu anunță închiderea cerută de noi: stingem scaunul aici.
+      if (member) this.getSeat(member)?.hide(true);
+      this.streamWork = Promise.resolve().then(() => client.stopStreaming()).catch(() => {});
     } else if (member) {
       this.getSeat(member)?.hide(true);
     }
+    await this.streamWork;
   }
 
-  async switchTo(memberId, { ticketId = null } = {}) {
-    if (memberId === this.currentMember && this.client) return { ok: true, same: true };
-    await this.stop();
+  // force: sesiune nouă și pentru același membru (o întrebare nouă de la
+  // director nu poate fi injectată într-o conversație ElevenLabs deja pornită).
+  async switchTo(memberId, { ticketId = null, firstLine = "", instruction = "", force = false, finishSpeaking = null } = {}) {
+    if (memberId === this.currentMember && this.client && !force) return { ok: true, same: true };
+    // O oprire cerută cât așteptăm anulează și această pornire.
     const attempt = ++this.attempt;
+    // Let the outgoing audio finish while the server authorizes the incoming face.
+    // An intervening stop/switch owns the seat and cancels this handoff.
+    const stopping = (async () => {
+      if (finishSpeaking) await finishSpeaking;
+      if (attempt === this.attempt) await this.#stopStream();
+    })();
     let response;
     try {
-      response = await this.fetchFn("/api/anam/session-token", {
+      [response] = await Promise.all([this.fetchFn(FACE_SESSION_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(20000),
         body: JSON.stringify({
           member_id: memberId,
           ticket_id: ticketId,
           context_summary: this.contextSummary(),
+          first_line: firstLine,
+          director_instruction: instruction,
         }),
-      });
+      }), stopping]);
     } catch (error) {
+      if (attempt !== this.attempt) return { ok: false, superseded: true };
       this.onError(error);
       return { ok: false, error };
     }
     const data = await response.json().catch(() => ({}));
     if (attempt !== this.attempt) return { ok: false, superseded: true };
     if (!response.ok) {
-      const error = new Error(data.error || `Anam token HTTP ${response.status}`);
+      const error = new Error(data.error || `Față live: HTTP ${response.status}`);
       this.onError(error);
       return { ok: false, error };
     }
@@ -208,30 +261,43 @@ export class AnamSeatManager {
 
     const seat = this.getSeat(memberId);
     if (!seat) return { ok: false, error: new Error(`fără scaun pentru ${memberId}`) };
-    try {
-      const client = this.clientFactory
-        ? await this.clientFactory(data, memberId, seat)
-        : await this.#liveClient(data, memberId, seat);
-      if (attempt !== this.attempt) {
-        try { await client.stopStreaming(); } catch { /* ignorăm */ }
-        return { ok: false, superseded: true };
+    const connect = async () => {
+      if (attempt !== this.attempt) return { ok: false, superseded: true };
+      try {
+        const client = this.clientFactory
+          ? await this.clientFactory(data, memberId, seat)
+          : await this.#liveClient(data, memberId, seat, attempt);
+        if (attempt !== this.attempt) {
+          seat.hide(true);
+          try { await client.stopStreaming(); } catch { /* ignorăm */ }
+          return { ok: false, superseded: true };
+        }
+        this.client = client;
+        this.currentMember = memberId;
+        return { ok: true, mock: Boolean(data.mock) };
+      } catch (error) {
+        if (attempt !== this.attempt) return { ok: false, superseded: true };
+        seat.hide(true);
+        this.onError(error);
+        return { ok: false, error };
       }
-      this.client = client;
-      this.currentMember = memberId;
-      return { ok: true, mock: Boolean(data.mock) };
-    } catch (error) {
-      seat.hide(true);
-      this.onError(error);
-      return { ok: false, error };
-    }
+    };
+    const connected = this.streamWork.then(connect);
+    this.streamWork = connected.then(() => {});
+    return connected;
   }
 
-  async #liveClient(data, memberId, seat) {
+  async #liveClient(data, memberId, seat, attempt) {
+    const receive = (evt) => { if (attempt === this.attempt) this.receive(evt, memberId); };
     if (data.mock) {
-      const fake = new FakeAnamClient(memberId, seat);
+      const fake = new FakeAnamClient(memberId, seat, data.provider || "anam", {
+        firstLine: data.first_line || "",
+        onMessage: receive,
+      });
       await fake.streamToVideoElement();
       return fake;
     }
+    if (data.provider === "simli") return this.#simliClient(data, memberId, seat, receive, attempt);
     const { createClient, AnamEvent } = await import(SDK_URL);
     const video = document.createElement("video");
     video.id = `anam-video-${memberId}`;
@@ -240,13 +306,9 @@ export class AnamSeatManager {
     video.playsInline = true;
     seat.slot.replaceChildren(video);
     const client = createClient(data.sessionToken);
-    client.addListener(AnamEvent.MESSAGE_STREAM_EVENT_RECEIVED, (evt) => {
-      const last = this.transcript[this.transcript.length - 1];
-      if (last && last.id === evt.id) last.content += evt.content;
-      else this.transcript.push({ id: evt.id, role: evt.role, content: evt.content, member_id: evt.role === "user" ? "" : (this.currentMember || "") });
-      this.onTranscript(evt);
-    });
+    client.addListener(AnamEvent.MESSAGE_STREAM_EVENT_RECEIVED, receive);
     client.addListener(AnamEvent.CONNECTION_CLOSED, (reason, details) => {
+      if (attempt !== this.attempt) return;
       if (this.client === client) {
         this.client = null;
         this.currentMember = null;
@@ -268,12 +330,37 @@ export class AnamSeatManager {
       });
     }
     await client.streamToVideoElement(video.id);
-    // Crossfade doar după primul frame real, cu plasă de siguranță.
+    // Crossfade doar după primul cadru real: altfel scaunul rămâne gol.
     let shown = false;
-    const reveal = () => { if (!shown) { shown = true; seat.show(); } };
-    if (typeof video.requestVideoFrameCallback === "function") video.requestVideoFrameCallback(reveal);
-    else video.addEventListener("loadeddata", reveal, { once: true });
-    window.setTimeout(reveal, 800);
+    const reveal = () => {
+      if (shown || !video.isConnected || !video.videoWidth) return;
+      shown = true;
+      seat.show();
+    };
+    video.requestVideoFrameCallback?.(reveal);
+    video.addEventListener("loadeddata", reveal);
+    reveal();
+    return client;
+  }
+
+  async #simliClient(data, memberId, seat, receive, attempt) {
+    let client = null;
+    client = await startSimliSeat({
+      data,
+      memberId,
+      seat,
+      onMessage: receive,
+      onToolSwitch: (next) => this.onToolSwitch(next),
+      onClosed: (reason) => {
+        if (attempt !== this.attempt) return;
+        if (client && this.client === client) {
+          this.client = null;
+          this.currentMember = null;
+        }
+        this.onClosed(reason);
+      },
+      onError: (error) => this.onError(error),
+    });
     return client;
   }
 }

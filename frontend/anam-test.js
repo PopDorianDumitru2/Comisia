@@ -10,6 +10,8 @@ const MEMBERS = [
   ["procuror", "Andrei Petrescu · Procuror", "procuror"],
   ["profesor", "Victor Stan · Profesor universitar", "profesor"],
 ];
+const pair = new URLSearchParams(location.search).has("pair");
+const members = pair ? MEMBERS.filter(([id]) => id === "psiholog" || id === "procuror") : MEMBERS;
 
 const seatsEl = document.querySelector("#seats");
 const controlsEl = document.querySelector("#controls");
@@ -17,6 +19,7 @@ const statusEl = document.querySelector("#status");
 const bannerEl = document.querySelector("#banner");
 const logEl = document.querySelector("#log");
 let gateTicket = null;
+let heartbeat = null;
 const gateClientId = `anam-test-${Date.now()}`; // stabil: coada e per client
 let enteredRoom = false;   // admis din coadă și intrat în sală
 let queueJoined = false;   // a cerut intrarea (pregătire încheiată), așteaptă chemarea
@@ -35,17 +38,28 @@ function log(text) {
   line.querySelector("p").textContent = text;
   logEl.appendChild(line);
   logEl.scrollTop = logEl.scrollHeight;
+  return line.querySelector("p");
 }
 
-seatsEl.innerHTML = MEMBERS.map(([id, label]) => {
+if (pair) {
+  document.title = "Ana și Andrei · Test de conversație";
+  document.querySelector("h1").textContent = "Ana și Andrei";
+  document.querySelector("#flowPanel").hidden = true;
+  document.querySelector("#textPanel").hidden = true;
+  document.querySelector(".scene-photo").hidden = true;
+  seatsEl.classList.add("pair");
+}
+seatsEl.innerHTML = members.map(([id, label]) => {
   const [name, role] = label.split(" · ");
   return `
   <article class="seat" data-seat="${id}">
+    ${pair ? `<img class="pair-poster" src="assets/seat-${id}.jpg" alt="" />` : ""}
     <div class="avatar-slot"></div>
     <span class="tag"><strong><span class="fn">${name.split(" ")[0]} </span>${name.split(" ").slice(1).join(" ")}</strong><span>${role}</span></span>
   </article>`;
 }).join("");
 
+const transcriptRows = new Map();
 const anam = new AnamSeatManager({
   getSeat: (id) => {
     const el = document.querySelector(`[data-seat="${id}"]`);
@@ -55,14 +69,27 @@ const anam = new AnamSeatManager({
       show: () => el.classList.add("avatar-on"),
       hide: (remove) => {
         el.classList.remove("avatar-on");
-        if (remove) window.setTimeout(() => el.querySelector(".avatar-slot").replaceChildren(), 250);
+        const old = [...el.querySelector(".avatar-slot").children];
+        if (remove) window.setTimeout(() => old.forEach((child) => child.remove()), 250);
       },
     };
   },
-  onTranscript: (evt) => log(`${evt.role}: ${evt.content}`),
+  onTranscript: (evt, memberId) => {
+    let row = transcriptRows.get(evt.id);
+    if (!row) {
+      const speaker = evt.role === "user" ? "Candidat" : members.find(([id]) => id === memberId)?.[1].split(" · ")[0];
+      row = log(`${speaker || "Comisia"}: `);
+      transcriptRows.set(evt.id, row);
+    }
+    row.append(evt.content);
+    logEl.scrollTop = logEl.scrollHeight;
+  },
   onFallback: (id, reason) => log(`${id}: fără față Anam (${reason}), rămâne pe imagine.`),
   onToolSwitch: (id) => start(id),
-  onClosed: (reason) => { statusEl.textContent = `Sesiune închisă (${reason})`; },
+  onClosed: (reason) => {
+    statusEl.textContent = `Sesiune închisă (${reason})`;
+    if (pair) releaseTicket().catch(() => {});
+  },
   onError: (error) => log(`Eroare: ${error.message || error}`),
 });
 
@@ -79,9 +106,11 @@ async function ensureGate() {
       body: JSON.stringify({ client_id: gateClientId }),
     });
     const data = await res.json();
+    if (!res.ok || !data.ticket_id) throw new Error(data.error || "Sala nu este disponibilă");
     if (data.admitted) {
       gateTicket = data.ticket_id;
-      window.setInterval(() => {
+      window.clearInterval(heartbeat);
+      heartbeat = window.setInterval(() => {
         fetch("/api/session/heartbeat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -89,6 +118,10 @@ async function ensureGate() {
         }).catch(() => {});
       }, 10000);
       return gateTicket;
+    }
+    if (pair) {
+      await releaseTicket(data.ticket_id);
+      throw new Error("Sala este ocupată. Reîncercați după terminarea interviului.");
     }
     // În coadă, în sala de așteptare: arătăm locul și așteptăm chemarea.
     // Heartbeat-ul ține locul în coadă viu cât așteptăm.
@@ -106,13 +139,29 @@ async function ensureGate() {
   }
 }
 
+async function releaseTicket(ticket = gateTicket) {
+  if (!ticket) return;
+  window.clearInterval(heartbeat);
+  gateTicket = null;
+  await fetch("/api/session/release", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ticket_id: ticket }), keepalive: true,
+  });
+}
+window.addEventListener("pagehide", () => {
+  if (gateTicket) navigator.sendBeacon("/api/session/release", new Blob([JSON.stringify({ ticket_id: gateTicket })], { type: "application/json" }));
+});
+
 async function start(memberId) {
+  if (!members.some(([id]) => id === memberId)) return;
   document.querySelectorAll(".seat").forEach((el) =>
     el.classList.toggle("active", el.dataset.seat === memberId));
   const ticket = await ensureGate();
   if (!config.mock && !ticket) return;
   statusEl.textContent = `Pornesc ${memberId}…`;
-  const result = await anam.switchTo(memberId, { ticketId: ticket });
+  const firstLine = pair ? (memberId === "psiholog" ? "Ce vă motivează să deveniți magistrat?" : "Cum ați gestiona un conflict de interese?") : "";
+  const result = await anam.switchTo(memberId, { ticketId: ticket, firstLine });
+  if (pair && (!result.ok || result.fallback) && !result.superseded) await releaseTicket();
   statusEl.textContent = result.fallback
     ? `${memberId}: fallback pe imagine`
     : result.ok
@@ -121,23 +170,36 @@ async function start(memberId) {
 }
 
 controlsEl.innerHTML =
-  MEMBERS.map(([id, label]) => `<button type="button" data-start="${id}">Vorbește: ${label.split(" ·")[0]}</button>`).join("") +
+  members.map(([id, label]) => `<button type="button" data-start="${id}">Vorbește: ${label.split(" ·")[0]}</button>`).join("") +
   `<button type="button" id="stopBtn">Oprește</button>` +
   `<button type="button" id="reportBtn">Raport 20/40/40</button>`;
-controlsEl.addEventListener("click", (event) => {
+controlsEl.addEventListener("click", async (event) => {
+  if (!event.target.closest("button")) return;
   const id = event.target.dataset?.start;
-  if (id) start(id);
-  if (event.target.id === "stopBtn") {
-    anam.stop();
-    statusEl.textContent = "Oprit";
+  controlsEl.inert = true;
+  try {
+    if (id) await start(id);
+    else if (event.target.id === "stopBtn") {
+      await anam.stop();
+      await releaseTicket();
+      statusEl.textContent = "Oprit";
+    } else if (event.target.id === "reportBtn") {
+      await showReport();
+      if (pair) await releaseTicket();
+    }
+  } catch (error) {
+    statusEl.textContent = error.message;
+  } finally {
+    controlsEl.inert = false;
   }
-  if (event.target.id === "reportBtn") showReport();
 });
+controlsEl.inert = true;
 
 fetch("/api/config")
   .then((r) => r.json())
   .then((data) => {
     config = data;
+    controlsEl.inert = false;
     const missing = data.anam?.missing || [];
     if (data.mock) {
       bannerEl.hidden = false;
@@ -153,7 +215,7 @@ fetch("/api/config")
       statusEl.textContent = "Live pregătit — apasă un membru";
     }
     const ready = Object.entries(data.anam?.members || {})
-      .filter(([, has]) => has).map(([id]) => id);
+      .filter(([id, has]) => has && members.some(([member]) => member === id)).map(([id]) => id);
     log(`Fețe Anam disponibile acum: ${ready.join(", ") || "niciuna"}. Restul: fallback.`);
   })
   .catch(() => { statusEl.textContent = "Pornește token serverul mai întâi"; });

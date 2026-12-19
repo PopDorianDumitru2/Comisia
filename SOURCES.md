@@ -84,7 +84,7 @@ este **original**, scris pentru simulator — nu sunt subiecte oficiale sau scur
   Legea prevede un președinte al comisiei de interviu în ansamblu (art. 9
   alin. (1)), dar nu spune că președintele e unul dintre cei doi judecători ai
   subcomisiei de 5 și nu prescrie un scenariu de deschidere/tranziții.
-- Profesorul intervine rar; personalitățile membrilor sunt ficțiune de
+- Personalitățile membrilor sunt ficțiune de
   antrenament. În probă, fiecare membru poate întreba.
 - Ordinea simulatorului urmează metodologia oficială: fișă depusă la sosire,
   extragere bilet + pregătire scrisă 30 de minute în sala de așteptare
@@ -105,6 +105,8 @@ este **original**, scris pentru simulator — nu sunt subiecte oficiale sau scur
   bază oficială separată.
 - Timpii de prezentare/oral/etică/deliberare sunt ritm de simulator; oficial
   e doar pregătirea scrisă de 30 de minute (și testarea psihologică 3h+/30min).
+- Numărul de întrebări (cam 8-14, după răspunsuri), ordinea membrilor și
+  întrebările de continuare sunt alegeri de simulator; sursele nu dau un număr oficial.
 - Regula „fără feedback în timpul interviului” e regulă a simulatorului,
   coerentă cu publicarea ulterioară a rezultatelor, dar nu o interdicție
   formulată ca atare în lege/regulament.

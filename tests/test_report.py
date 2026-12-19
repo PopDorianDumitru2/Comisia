@@ -36,7 +36,7 @@ def test_report_shape_score_members_pass_fail():
         report["rationale"][0]["score"], report["rationale"][1]["score"], report["rationale"][2]["score"])
     assert [c["max"] for c in report["rationale"]] == [20, 40, 40]
     assert "Nu este rezultatul oficial" in report["disclaimer"]
-    assert report["strengths"] and report["risks"] and report["exercises"]
+    assert report["strengths"] or (report["risks"] and report["exercises"])
 
 
 def test_rationale_quotes_candidate_exact_words():

@@ -1,4 +1,10 @@
 {
+  "current_panel": {
+    "members": ["psiholog", "judecator-civil", "presedinte", "procuror", "profesor"],
+    "mara_source": "tools/avatar-sources/mara.jpg",
+    "mara_display_name": "Mara Ionescu - privire directa",
+    "mara_avatar_env": "COMISIA_ANAM_AVATAR_JUDECATOR_CIVIL"
+  },
   "blocked_celebrity_moderation_old_panel": [
     "Elena Vasilescu",
     "Andrei Petrescu",

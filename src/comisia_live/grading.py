@@ -3,7 +3,7 @@ from __future__ import annotations
 from .anam import AnamError, FetchJson, default_fetch_json
 from .characters import BY_ID
 from .config import Settings
-from .director import Director
+from .director import Director, Stage, Turn
 from .scoring import STAGE_LABELS, score_director
 
 ELEVENLABS_CONVERSATION_URL = "https://api.elevenlabs.io/v1/convai/conversations/{conversation_id}"
@@ -32,8 +32,67 @@ def normalize_transcript(raw: object) -> list[dict[str, str]]:
             "message": message,
             "member_id": member_id,
             "speaker": speaker,
+            "stage": str(item.get("stage") or ""),
         })
     return entries
+
+
+SPOKEN_STAGES = {Stage.PRESENTATION.value, Stage.TEXT.value, Stage.ETHICS.value}
+
+
+def _merge_fragments(transcript: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Vocea vine pe bucăți, la fiecare pauză: un răspuns = toate bucățile lui.
+
+    „Mulțumesc.” și îndemnurile dintre bucăți nu sunt replici de interviu."""
+    merged: list[dict[str, str]] = []
+    for entry in transcript:
+        filler = entry["role"] == "agent" and "?" not in entry["message"] and len(entry["message"].split()) <= 6
+        if filler:
+            continue
+        last = merged[-1] if merged else None
+        if last and entry["role"] == "user" == last["role"] and last.get("stage") == entry.get("stage"):
+            end = "" if last["message"][-1] in ".?!…," else "."
+            last["message"] += f"{end} {entry['message']}"
+        else:
+            merged.append(dict(entry))
+    return merged
+
+
+def _grade_staged(transcript: list[dict[str, str]], text_notes: str) -> dict:
+    """Interviul condus de director: fiecare replică își știe etapa reală."""
+    director = Director(seed=7)
+    director.text_notes = (text_notes or "")[:4000]
+    annotated: list[dict[str, object]] = []
+    candidate_index: dict[int, int] = {}
+    stage = Stage.PRESENTATION
+    for entry in _merge_fragments(transcript):
+        if entry.get("stage") in SPOKEN_STAGES:
+            stage = Stage(entry["stage"])
+        elif entry["role"] == "agent":
+            stage = Stage.DELIBERATION if entry.get("stage") else stage
+        row = {"index": len(annotated), "stage": stage.value, "stage_label": STAGE_LABELS[stage], "text": entry["message"]}
+        if entry["role"] == "user":
+            turn = len(candidate_index) + 1
+            candidate_index[turn] = len(annotated)
+            director.turns.append(Turn("candidate", entry["message"], stage))
+            director._extract_signals(entry["message"])
+            director._detect_contradictions(entry["message"])
+            row |= {"speaker": "candidate", "speaker_name": "Candidat", "speaker_role": "Candidat", "candidate_turn": turn}
+        else:
+            character = BY_ID.get(entry["member_id"])
+            row |= {"speaker": entry["member_id"] or "comisie",
+                    "speaker_name": character.name if character else (entry["speaker"] or "Comisia"),
+                    "speaker_role": character.role if character else "Comisie", "candidate_turn": None}
+        annotated.append(row)
+    report = score_director(director).as_dict()
+    report["transcript"] = annotated
+    for criterion in report["rationale"]:
+        for evidence in criterion["evidence"]:
+            if evidence.get("candidate_turn") in candidate_index:
+                evidence["turn_index"] = candidate_index[evidence["candidate_turn"]]
+    report["candidate_turns"] = len(candidate_index)
+    report["transcript_entries"] = len(transcript)
+    return report
 
 
 def grade_transcript(raw_transcript: object, text_notes: str = "") -> dict:
@@ -47,6 +106,8 @@ def grade_transcript(raw_transcript: object, text_notes: str = "") -> dict:
     leagă de indicii lui.
     """
     transcript = normalize_transcript(raw_transcript)
+    if any(entry.get("stage") in SPOKEN_STAGES for entry in transcript):
+        return _grade_staged(transcript, text_notes)
     director = Director(seed=7)
     # Replay ca în proba reală: pregătire înainte de intrare, copiile
     # analizei scrise predate comisiei la intrare.

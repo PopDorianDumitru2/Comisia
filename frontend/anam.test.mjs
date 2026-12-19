@@ -74,5 +74,30 @@ assert.match(summary, /prezinte oral analiza/);
 prepManager.setUnseenTextContext(null);
 assert.doesNotMatch(prepManager.contextSummary(), /Graba/);
 
+prepManager.setPresentationSheet(Object.fromEntries(Array.from({ length: 5 }, (_, i) => [i, "x".repeat(500)])));
+prepManager.setUnseenTextContext({ text: "Graba strică treaba." }, "O analiză amplă. ".repeat(200));
+prepManager.stage = "text";
+assert.match(prepManager.contextSummary(), /Graba strică treaba/);
+prepManager.stage = "etica";
+prepManager.setEthicsContext({ text: "Un coleg cere informații confidențiale." });
+assert.match(prepManager.contextSummary(), /Un coleg cere informații/);
+
+// Authorization starts during the outgoing audio tail, but streams never overlap.
+let finishTail, finishStop;
+const tail = new Promise((resolve) => { finishTail = resolve; });
+await manager.switchTo("psiholog");
+const count = clients.length;
+clients.at(-1).stopStreaming = () => new Promise((resolve) => { finishStop = resolve; });
+const incoming = manager.switchTo("procuror", { finishSpeaking: tail });
+assert.equal(calls.at(-1).member_id, "procuror");
+assert.equal(clients.length, count);
+assert.equal(finishStop, undefined);
+finishTail();
+await new Promise(setImmediate);
+assert.equal(clients.length, count);
+finishStop();
+assert.equal((await incoming).ok, true);
+assert.equal(clients.length, count + 1);
+
 await manager.stop();
 console.log("anam.test.mjs: OK (switch, same-member, context, fallback, unseen-text)");

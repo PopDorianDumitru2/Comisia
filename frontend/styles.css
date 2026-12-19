@@ -1,286 +1,529 @@
-/* Comisia — limbaj vizual instituțional.
-   Hârtie, cerneală, filete subțiri, serif pentru titluri. Fără gradienți,
-   fără sticlă, fără străluciri, colțuri aproape drepte. Scena comisiei e
-   o singură fotografie continuă: cinci membri într-o linie, la o masă. */
+/* Comisia — sala de interviu.
+   Trei spații, nu trei carduri: holul (fotografie, așteptare), sala
+   (comisia la masă, întrebarea curentă, pupitrul candidatului) și fișa de
+   evaluare (document pe hârtie). */
 :root {
-  color-scheme: light;
-  --paper: #f6f3ec;
-  --sheet: #fffdf8;
-  --ink: #1c1f26;
-  --ink-soft: #454a54;
-  --muted: #74706a;
-  --navy: #22304d;
-  --burgundy: #6e2434;
-  --gold: #96762f;
-  --line: #d8d2c4;
-  --line-strong: #b9b09c;
-  --crossfade: 250ms;
-  --serif: "Source Serif 4", "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --sans: "Source Sans 3", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  color-scheme: dark;
+  --ink: #0d0c0b;
+  --ink-raised: #161412;
+  --rule: rgba(236, 231, 223, .12);
+  --rule-strong: rgba(236, 231, 223, .28);
+  --text: #ece7df;
+  --muted: #a39b90;
+  --faint: #6f685f;
+  --signal: #e9dcc0;           /* lumina caldă a membrului care vorbește */
+  --risk: #c4553f;
+  --paper: #fcfbf8;
+  --paper-ink: #1c1b19;
+  --paper-muted: #5f5b55;
+  --paper-rule: #d9d5cd;
+
+  --serif: "Sitka Text", Charter, "Iowan Old Style", "Source Serif Pro", Cambria, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --t-xs: .75rem;   /* 12 */
+  --t-sm: .875rem;  /* 14 */
+  --t-md: 1rem;     /* 16 */
+  --t-lg: 1.25rem;  /* 20 */
+  --t-xl: 1.75rem;  /* 28 */
+  --t-2xl: 2.5rem;  /* 40 */
+
+  --bar-h: 62px;
+  --gutter: clamp(18px, 5vw, 88px);
+  --crossfade: 450ms;
 }
+
 * { box-sizing: border-box; }
-[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--sans);
-  font-size: 16px;
-  line-height: 1.55;
+  background: var(--ink);
+  color: var(--text);
+  font: 400 var(--t-md)/1.5 var(--sans);
 }
-.shell { width: min(1240px, 100%); margin: 0 auto; padding: 0 28px 64px; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
-/* --- Antet --- */
-.topbar {
-  display: flex; justify-content: space-between; align-items: flex-end;
-  gap: 24px; padding: 30px 0 18px;
-  border-bottom: 3px double var(--ink);
-  margin-bottom: 28px;
+/* ---------- Butoane ---------- */
+button, .btn {
+  font: 500 var(--t-sm)/1.2 var(--sans);
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 11px 18px;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-.eyebrow {
-  margin: 0 0 6px; color: var(--burgundy);
-  font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase;
-}
-h1 {
-  margin: 0; font-family: var(--serif); font-weight: 600;
-  font-size: clamp(34px, 4.5vw, 52px); line-height: 1; letter-spacing: -.01em;
-}
-.status {
-  color: var(--ink-soft); font-size: 13px; text-align: right;
-  letter-spacing: .04em; padding-bottom: 4px; white-space: nowrap;
-}
+button:hover:not(:disabled) { border-color: var(--text); }
+button:disabled { opacity: .4; cursor: not-allowed; }
+.btn-primary { background: var(--text); border-color: var(--text); color: var(--ink); }
+.btn-primary:hover:not(:disabled) { background: #fff; border-color: #fff; }
+.btn-quiet { border-color: transparent; color: var(--muted); padding-inline: 0; border-inline-width: 0; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-strong); }
+.btn-quiet:hover:not(:disabled) { color: var(--text); border-color: transparent; text-decoration-color: currentColor; }
+.btn-mic.off { color: #ec8a75; border-color: var(--risk); }
+button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
 
-/* --- Sala de așteptare: fotografie întreagă, legendă dedesubt --- */
-.waiting-hall { margin-bottom: 36px; transition: opacity .6s ease; }
-.waiting-scene img {
-  display: block; width: 100%; height: min(62vh, 600px); object-fit: cover;
-  border: 1px solid var(--line-strong);
+/* ---------- Bara de sus ---------- */
+.bar {
+  position: sticky; top: 0; z-index: 30;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px;
+  height: var(--bar-h);
+  padding: 0 var(--gutter);
+  background: var(--ink);
+  border-bottom: 1px solid var(--rule);
 }
-.waiting-overlay {
-  background: var(--sheet); border: 1px solid var(--line-strong); border-top: none;
-  padding: 16px 22px 18px;
-}
-.waiting-eyebrow {
-  flex-basis: 100%; margin: 0; color: var(--muted);
-  font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
-}
-.waiting-overlay h2 {
-  margin: 6px 0 8px; font-family: var(--serif); font-weight: 600; font-size: 27px; line-height: 1.15;
-}
-.waiting-overlay p { margin: 0; color: var(--ink-soft); max-width: 62ch; }
-.waiting-ticket {
-  display: inline-flex; margin-top: 14px; align-items: baseline; gap: 12px;
-  border: 1px solid var(--line-strong); padding: 8px 16px; background: var(--paper);
-}
-.waiting-ticket span { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.waiting-ticket strong { font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--navy); }
-.waiting-note { margin-top: 14px; font-size: 13px; color: var(--muted); }
-.waiting-hall.called { opacity: 0; pointer-events: none; }
-.waiting-hall.hidden { display: none; }
+.bar p { margin: 0; }
+.bar .wordmark { font-size: 1.55rem; }
+.bar-end { display: flex; align-items: center; justify-content: flex-end; gap: 20px; min-width: 0; }
+.status { font-size: var(--t-sm); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clock { font: 500 var(--t-md)/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--text); }
 
-/* --- Sala comisiei: o singură scenă continuă, cinci locuri într-o linie --- */
-.room { margin-bottom: 36px; }
+/* Structura probei: cele trei părți, partea curentă luminată. */
+.parts { display: flex; gap: 28px; margin: 0; padding: 0; list-style: none; font-size: var(--t-sm); }
+.parts li { color: var(--faint); white-space: nowrap; padding: 0; display: flex; align-items: center; gap: 5px; height: var(--bar-h); border-bottom: 2px solid transparent; }
+.parts li span { font-variant-numeric: tabular-nums; margin-right: 4px; }
+.parts li.done { color: var(--muted); }
+.parts li[aria-current="step"] { color: var(--text); border-bottom-color: var(--signal); }
+
+
+/* ---------- Sala comisiei ---------- */
+/* O singură fotografie, din scaunul candidatului. Peste ea, cinci coloane
+   egale, fiecare cu felia identică din aceeași poză (seat-*.jpg), în care
+   intră avatarul live. Fără lumină sau umbră pe cine vorbește: sala arată
+   la fel tot timpul, ca în realitate. Ca feliile să cadă pixel pe pixel peste
+   fotografie, scena nu e niciodată mai înaltă decât raportul pozei (16:9):
+   scalarea o dă lățimea, iar decuparea e doar pe verticală, identică. */
+.room { padding: 0 var(--gutter) 12px; container-type: inline-size; }
 .scene {
-  position: relative; border: 1px solid var(--line-strong); background: #2a2118;
+  --focus-y: 68%;
+  filter: saturate(.83);
+  position: relative;
+  margin: 0 calc(var(--gutter) * -1);
+  /* lățimea scenei = conținutul sălii + cele două margini; înălțimea nu
+     depășește 16:9 din ea, deci scalarea vine mereu din lățime */
+  height: min(calc((100cqw + 2 * var(--gutter)) * 1152 / 2048), max(24vw, 48svh));
+  overflow: hidden;
+  background: #1a1612;
 }
-.scene > img.scene-photo { display: block; width: 100%; aspect-ratio: 2200 / 1152; object-fit: cover; }
-.members, .seats {
-  position: absolute; inset: 0;
-  display: grid; grid-template-columns: repeat(5, 1fr);
-}
-.member, .seat { position: relative; min-width: 0; isolation: isolate; }
-.member img.poster, .member img.neutral-poster,
-.member .avatar-slot, .seat .avatar-slot {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-}
-.member img.poster { z-index: 0; }
-/* Loopuri de ascultare (idle/nodding/notes/thinking, rotație aleatorie):
-   două video suprapuse peste poster, sub posterul neutru și sub avatarul
-   live; doar cel din față e vizibil, trecerea e crossfade. */
-.member video.member-loop {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  z-index: 1; opacity: 0; transition: opacity 600ms ease; pointer-events: none;
-}
-.member video.member-loop.loop-front { opacity: 1; }
-.member:not(.active) video.member-loop { filter: brightness(.94); }
+.scene-photo,
+.idle video,
+.member img.poster,
 .member img.neutral-poster {
-  z-index: 2; opacity: 0; transition: opacity var(--crossfade) ease; pointer-events: none;
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: 50% var(--focus-y);
 }
-.member.active img.neutral-poster, .member.prewarm img.neutral-poster { opacity: 1; }
-.member .avatar-slot, .seat .avatar-slot {
-  z-index: 3; opacity: 0; transition: opacity var(--crossfade) ease; pointer-events: none;
+.bench {
+  position: absolute; inset: 0;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
 }
-.member.avatar-on .avatar-slot, .seat.avatar-on .avatar-slot { opacity: 1; }
-.member video.avatar-live, .seat video.avatar-live {
-  width: 100%; height: 100%; object-fit: cover; display: block; background: #000;
+.member { position: relative; min-width: 0; margin: 0; }
+.member .seat {
+  position: absolute; inset: 0; isolation: isolate;
+  opacity: 0; transition: opacity .45s ease;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
 }
-.member .mock-avatar, .seat .mock-avatar {
-  position: absolute; inset: 0; display: grid; place-items: end center;
-  padding-bottom: 18%; color: #f3ead6; background: rgba(24, 18, 12, .18);
-  font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
+.member.active .seat,
+.member.avatar-on .seat { opacity: 1; }
+/* Straturi, de jos în sus: felia din poză -> poster neutru -> avatar live.
+   Crossfade de 250 ms în aceeași poziție/framing, fără salt de postură. */
+.member img.poster { z-index: 0; }
+.member img.neutral-poster { z-index: 2; opacity: 0; transition: opacity var(--crossfade) ease; pointer-events: none; }
+.member.active img.neutral-poster,
+.member.prewarm img.neutral-poster { opacity: 1; }
+.member .avatar-slot { position: absolute; inset: 0; z-index: 3; opacity: 0; transition: opacity var(--crossfade) ease; pointer-events: none; }
+.member.avatar-on .avatar-slot { opacity: 1; }
+.member :is(video, canvas).avatar-live { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.member canvas.avatar-still { position: absolute; inset: 0; }
+/* Mișcarea de ascultare: două clipuri suprapuse per scaun, aceeași felie ca
+   fotografia. Cel nou apare deasupra celui vechi, deci nu se vede prin ele. */
+.idle {
+  position: absolute; inset: 0; isolation: isolate; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
 }
-/* Vorbitorul: o lumină discretă pe locul lui, nimic altceva. */
-.member::after, .seat::after {
-  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
-  background: linear-gradient(180deg, transparent 55%, rgba(20, 14, 8, .28));
-  opacity: 0; transition: opacity .35s ease;
-}
-.member.active::after, .seat.active::after { opacity: 1; }
-.member:not(.active) img.poster { filter: brightness(.94); }
-/* Plăcuțe de birou, pe marginea mesei. */
-.member-label, .seat .tag {
-  position: absolute; z-index: 5; left: 50%; bottom: 14px; transform: translateX(-50%);
-  width: max-content; max-width: 94%; text-align: center;
-  background: #f4eedd; color: var(--ink);
-  border: 1px solid #a08c5f; border-bottom: 3px solid #8a7648;
-  padding: 5px 12px 4px; border-radius: 2px;
-  box-shadow: 0 2px 5px rgba(20, 14, 8, .35);
-}
-.member-label strong, .seat .tag strong {
-  display: block; font-family: var(--serif); font-weight: 600; font-size: 14.5px;
-  line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.member-label span, .seat .tag span {
-  display: block; font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
-  color: #6b5d3e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.member-label .fn, .seat .tag .fn {
-  display: inline; font-size: inherit; letter-spacing: inherit;
-  text-transform: none; color: inherit;
-}
-.member.active .member-label, .seat.active .tag {
-  border-color: var(--burgundy); border-bottom-color: var(--burgundy);
-}
-.member.active .member-label::before, .seat.active .tag::before {
-  content: ""; position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
-  width: 7px; height: 7px; border-radius: 50%; background: var(--burgundy);
-  box-shadow: 0 0 0 2px rgba(244, 238, 221, .85);
-}
-.state { display: none; } /* starea se citește din plăcuță și din legendă, nu din insigne */
-.candidate-note {
-  display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
-  padding: 12px 2px 0; color: var(--muted); font-size: 13px;
-  letter-spacing: .06em; text-transform: uppercase;
-}
-.candidate-note strong { color: var(--ink); font-weight: 600; letter-spacing: .02em; text-transform: none; font-size: 14px; }
+.idle video { opacity: 0; }
+.idle video.on { opacity: 1; }
+.idle video.on.top { z-index: 1; animation: idle-in .5s ease; }
+@keyframes idle-in { from { opacity: 0; } }
+/* Peste mișcare, scaunul arată doar fața live, nu și felia statică. */
+.member.looping :is(img.poster, img.neutral-poster) { display: none; }
 
-/* --- Foaia de lucru --- */
-.panel {
-  background: var(--sheet); border: 1px solid var(--line-strong);
-  padding: 26px 30px; margin-bottom: 24px;
+/* Lumina și marcajul de sub vorbitor rămân aliniate cu scaunele. */
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(180deg, #100e0b42, transparent 30%, transparent 64%, #0d0f10d9);
 }
-.panel h2 {
-  margin: 0 0 10px; font-family: var(--serif); font-weight: 600; font-size: 23px;
-}
-.panel h3 { font-family: var(--serif); font-weight: 600; }
-.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-button {
-  border: 1px solid var(--ink); border-radius: 2px;
-  padding: 10px 18px; background: transparent; color: var(--ink);
-  font: inherit; font-size: 14.5px; font-weight: 550; cursor: pointer;
-}
-button:hover:not(:disabled) { background: var(--navy); border-color: var(--navy); color: #fff; }
-button.primary { background: var(--navy); border-color: var(--navy); color: #fff; }
-button.primary:hover:not(:disabled) { background: var(--burgundy); border-color: var(--burgundy); }
-button:disabled { opacity: .38; cursor: not-allowed; }
-label { display: block; margin: 14px 0 5px; font-size: 13px; font-weight: 600; letter-spacing: .05em; color: var(--ink-soft); }
-input[type="text"], input:not([type]), textarea {
-  width: 100%; border: 1px solid var(--line-strong); border-radius: 2px;
-  padding: 10px 12px; background: #fff; color: var(--ink); font: inherit;
-}
-textarea { resize: vertical; line-height: 1.55; }
-input:focus, textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; border-color: var(--navy); }
-blockquote {
-  margin: 18px 0; padding: 4px 0 4px 22px; border-left: 3px solid var(--gold);
-  font-family: var(--serif); font-size: 21px; line-height: 1.5; color: var(--ink);
-}
-.banner {
-  border: 1px solid var(--gold); border-left: 4px solid var(--gold);
-  background: #fbf6e9; padding: 13px 18px; margin-bottom: 24px; font-size: 14.5px;
-}
-.fineprint { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
-code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .92em; }
 
-/* --- Transcript: proces-verbal, nu bule de chat --- */
-.transcript { margin: 20px 0; border-top: 1px solid var(--line); }
-.line { padding: 13px 2px; border-bottom: 1px solid var(--line); }
-.line b {
-  display: block; margin-bottom: 3px; font-size: 11px; font-weight: 700;
-  letter-spacing: .14em; text-transform: uppercase; color: var(--navy);
-}
-.line.candidate b { color: var(--burgundy); }
-.line p { margin: 0; color: var(--ink-soft); max-width: 78ch; }
-.mock-form { margin-top: 20px; }
-.mock-form button { margin-top: 12px; }
 
-/* --- Raportul: fișă oficială de evaluare --- */
+/* Întrebarea curentă și pupitrul candidatului */
+.floor {
+  scroll-margin-top: var(--bar-h);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px clamp(32px, 5vw, 80px);
+  padding: clamp(24px, 4vh, 40px) 0 32px;
+  border-bottom: 1px solid var(--rule);
+}
+.question { min-width: 0; scroll-margin-block: calc(var(--bar-h) + 10px) 20px; }
+.speaker {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.speaker p { margin: 0; }
+#questionNumber { flex: none; font-variant-numeric: tabular-nums; }
+.question-text {
+  margin: 0; max-width: 32em;
+  font: 500 clamp(1.6rem, 2.17vw, 2.25rem)/1.22 var(--display);
+  color: var(--text);
+  text-wrap: pretty;
+}
+.question-text:empty { display: none; }
+.question-text.waiting { color: var(--muted); font-size: var(--t-lg); }
+
+.desk { min-width: 0; display: grid; align-content: start; gap: 16px; }
+.answer, .desk { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.answer { display: grid; gap: 12px; }
+.answer button { min-height: 46px; }
+.answer textarea { min-width: 0; }
+.answer label { font-size: var(--t-sm); color: var(--muted); }
+textarea {
+  width: 100%; resize: vertical; min-height: 8.5rem;
+  padding: 12px 14px;
+  font: 400 var(--t-md)/1.55 var(--sans);
+  color: var(--text);
+  background: var(--ink-raised);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+}
+textarea:focus { outline: none; border-color: var(--signal); }
+textarea::placeholder { color: var(--faint); }
+.answer-actions { display: flex; align-items: center; gap: 16px; }
+.hint { font-size: var(--t-xs); color: var(--faint); }
+kbd { font: inherit; padding: 1px 5px; border: 1px solid var(--rule-strong); border-radius: 3px; }
+.desk-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.desk-controls:not(:has(button:not([hidden]))) { display: none; }
+
+/* Stenograma: există, dar nu concurează cu întrebarea. */
+.minutes { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0 20px; }
+.minutes .stenogram[open] { flex-basis: 100%; }
+.minutes #endButton { margin: 6px 0 0 auto; min-height: 44px; }
+.stenogram { padding-block: 6px; }
+.stenogram summary { width: fit-content; min-height: 44px; padding-block: 12px; }
+.stenogram summary { cursor: pointer; font-size: var(--t-sm); color: var(--muted); list-style-position: inside; }
+.stenogram summary:hover { color: var(--text); }
+.stenogram[open] summary { margin-bottom: 16px; }
+#stenogramCount { color: var(--faint); font-variant-numeric: tabular-nums; }
+
+.transcript { display: grid; gap: 0; max-width: 52rem; }
+.line { display: grid; grid-template-columns: 11rem 1fr; gap: 16px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.line:first-child { border-top: 0; }
+.line b { font-weight: 500; font-size: var(--t-sm); color: var(--muted); }
+.line p { overflow-wrap: anywhere; margin: 0; line-height: 1.55; color: var(--text); }
+.line.candidate b { color: var(--text); }
+.line.candidate p { font-family: var(--sans); color: #d5cfc6; }
+.line.notice { grid-template-columns: 1fr; }
+.line.notice b { display: none; }
+.line.notice p { font: var(--t-sm)/1.5 var(--sans); color: var(--muted); }
+
+.fineprint { margin: 0; font-size: var(--t-xs); line-height: 1.5; color: var(--muted); max-width: 40em; }
+
+/* ---------- Fișa de evaluare (raport) ---------- */
 .report {
-  background: var(--sheet); border: 1px solid var(--line-strong);
-  padding: 36px 42px 30px; margin-bottom: 24px;
+  max-width: 54rem; margin: 56px auto 96px;
+  padding: clamp(28px, 5vw, 64px);
+  background: var(--paper); color: var(--paper-ink);
+  color-scheme: light;
+  scroll-margin-top: calc(var(--bar-h) + 24px);
 }
-.report h2 {
-  margin: 0 0 4px; font-family: var(--serif); font-weight: 600; font-size: 30px;
-  padding-bottom: 14px; border-bottom: 3px double var(--ink);
-}
-.report h3 {
-  margin: 30px 0 12px; font-size: 12px; font-weight: 700;
-  letter-spacing: .16em; text-transform: uppercase; color: var(--burgundy);
-}
-.report-disclaimer { color: var(--muted); font-size: 13.5px; margin: 12px 0 0; }
-.report-grade {
-  display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap;
-  margin: 22px 0 4px; padding-bottom: 20px; border-bottom: 1px solid var(--line);
-}
-.report-grade strong { font-family: var(--serif); font-weight: 600; font-size: 72px; line-height: 1; color: var(--navy); }
-.report-grade.failed strong { color: var(--burgundy); }
-.report-grade span { font-size: 16px; }
-.member-grades { border-top: 1px solid var(--line); }
-.score {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 20px;
-  padding: 10px 2px; border-bottom: 1px solid var(--line);
-}
-.score span { font-family: var(--serif); font-size: 17px; }
-.score small { color: var(--muted); font-family: var(--sans); font-size: 12.5px; letter-spacing: .05em; text-transform: uppercase; }
-.score strong { font-family: var(--serif); font-weight: 600; font-size: 24px; color: var(--navy); }
-.criterion { padding: 16px 0 6px; border-bottom: 1px solid var(--line); }
-.criterion-head {
-  display: flex; justify-content: space-between; align-items: baseline;
-  font-family: var(--serif); font-size: 19px;
-}
-.criterion-head strong { color: var(--navy); }
-.report-bar { height: 3px; background: var(--line); margin: 10px 0 12px; }
-.report-bar span { display: block; height: 100%; background: var(--navy); }
-.evidence { list-style: none; padding: 0; margin: 0; }
-.evidence li { border-left: 2px solid var(--gold); padding: 2px 0 2px 16px; margin: 14px 0; }
-.evidence-risk { border-left-color: var(--burgundy); }
-.evidence blockquote {
-  margin: 0; padding: 0; border: none; font-size: 16.5px; font-style: italic;
-}
-.evidence p { margin: 4px 0 0; color: var(--ink-soft); font-size: 14.5px; }
-.evidence a { color: var(--navy); }
-.stage-marker {
-  margin: 26px 0 4px; font-size: 11px; font-weight: 700;
-  letter-spacing: .16em; text-transform: uppercase; color: var(--burgundy);
-}
-.report ul { padding-left: 20px; }
-.report li { margin: 5px 0; color: var(--ink-soft); }
-.scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--line); }
-.scores .score { flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; border-bottom: none; border-right: 1px solid var(--line); }
-.scores .score:last-child { border-right: none; }
+.report a { color: inherit; text-decoration-color: var(--paper-rule); text-underline-offset: 3px; }
+.report a:hover { text-decoration-color: currentColor; }
+.doc-head { text-align: center; padding-bottom: 24px; margin-bottom: 32px; border-bottom: 1px solid var(--paper-ink); }
+.doc-head h2 { margin: 0 0 6px; font-size: var(--t-lg); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.doc-head p { margin: 0; font: var(--t-sm)/1.5 var(--sans); color: var(--paper-muted); }
+.report h3 { margin: 40px 0 12px; font-size: var(--t-lg); font-weight: 700; }
+.report h4 { margin: 24px 0 8px; font: 600 var(--t-sm)/1.4 var(--sans); }
 
+.verdict { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 32px; }
+.verdict-grade { font: 500 clamp(3.5rem, 9vw, 5.5rem)/1 var(--display); font-variant-numeric: tabular-nums lining-nums; }
+.verdict-label { margin: 0; font-size: var(--t-lg); font-weight: 700; }
+.verdict-meta { margin: 4px 0 0; font: var(--t-sm)/1.5 var(--sans); color: var(--paper-muted); }
+.verdict.failed .verdict-label { color: #9a2f22; }
+.verdict.passed .verdict-label { color: #2f5d2a; }
+
+.doc-table { width: 100%; border-collapse: collapse; font-size: var(--t-md); }
+.doc-table th, .doc-table td { padding: 9px 0; border-bottom: 1px solid var(--paper-rule); text-align: left; vertical-align: baseline; }
+.doc-table th { font: 600 var(--t-xs)/1.4 var(--sans); color: var(--paper-muted); border-bottom-color: var(--paper-ink); }
+.doc-table tbody th { font: 600 var(--t-md)/1.5 var(--sans); color: var(--paper-ink); border-bottom-color: var(--paper-rule); }
+.doc-table td:last-child, .doc-table th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.doc-table .role { color: var(--paper-muted); font-family: var(--sans); font-size: var(--t-sm); }
+
+.criterion { padding: 20px 0 8px; border-top: 1px solid var(--paper-rule); }
+.criterion:first-of-type { border-top-color: var(--paper-ink); }
+.criterion-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.criterion-head span { font-size: var(--t-lg); font-weight: 700; }
+.criterion-head strong { font-size: var(--t-lg); font-weight: 400; font-variant-numeric: tabular-nums; }
+.report-bar { height: 3px; margin: 10px 0 14px; background: var(--paper-rule); }
+.report-bar span { display: block; height: 100%; background: var(--paper-ink); }
+.criterion > p { margin: 0 0 8px; }
+.evidence { margin: 8px 0 0; padding: 0; list-style: none; }
+.evidence > li { margin: 12px 0; padding-left: 14px; border-left: 2px solid var(--paper-ink); }
+.evidence > li.evidence-risk { border-left-color: var(--risk); }
+.evidence blockquote { margin: 0 0 6px; line-height: 1.5; }
+.evidence blockquote + blockquote { margin-top: 6px; }
+.evidence p { margin: 0; font: var(--t-sm)/1.5 var(--sans); color: var(--paper-muted); }
+.evidence .kind { font-weight: 600; color: var(--paper-ink); }
+.evidence-risk .kind { color: #9a2f22; }
+.evidence .refs { white-space: nowrap; }
+
+.doc-lists { display: grid; gap: 0 40px; }
+.doc-lists ul { margin: 0; padding-left: 1.1em; }
+.doc-lists li { margin: 4px 0; line-height: 1.5; }
+.doc-lists .none { color: var(--paper-muted); list-style: none; margin-left: -1.1em; }
+
+.doc-transcript { margin-top: 40px; border-top: 1px solid var(--paper-ink); }
+.doc-transcript summary { cursor: pointer; padding: 16px 0; font-size: var(--t-lg); font-weight: 700; }
+.doc-transcript summary span { font: 400 var(--t-sm) var(--sans); color: var(--paper-muted); margin-left: 8px; }
+.stage-marker { margin: 24px 0 4px; font: 600 var(--t-sm)/1.4 var(--sans); color: var(--paper-ink); }
+.report .line { border-top-color: var(--paper-rule); scroll-margin-top: calc(var(--bar-h) + 24px); }
+.report .line b { color: var(--paper-muted); }
+.report .line p { color: var(--paper-ink); }
+.report .line.candidate b { color: var(--paper-ink); }
+.report .line.candidate p { color: #3a3732; }
+.report .line:target { background: #f1ecdf; }
+.report .fineprint { color: var(--paper-muted); margin-top: 32px; }
+
+/* ---------- Ecrane înguste ---------- */
+/* Mai îngust: din structura probei rămâne vizibilă doar partea curentă. */
+@media (max-width: 1100px) {
+  .bar { grid-template-columns: auto 1fr auto; gap: 16px; }
+  .parts li:not([aria-current]) { display: none; }
+}
 @media (max-width: 900px) {
-  .shell { padding: 0 14px 44px; }
-  .topbar { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .status { text-align: left; }
-  .waiting-scene img { height: 320px; }
-  .panel { padding: 20px 18px; }
-  .report { padding: 26px 20px; }
-  .member-label, .seat .tag { bottom: 7px; padding: 3px 6px 2px; }
-  .member-label strong, .seat .tag strong { font-size: 10.5px; }
-  .member-label > span, .seat .tag > span, .member-label .fn, .seat .tag .fn { display: none; }
-  .scores { grid-template-columns: repeat(2, 1fr); }
+  .floor { grid-template-columns: minmax(0, 1fr); }
+  .question-text { font-size: 1.55rem; }
+  .line { grid-template-columns: 1fr; gap: 2px; }
+  .doc-table .role { padding-inline: 8px; }
+}
+@media (max-width: 640px) {
+  :root { --bar-h: 56px; --gutter: 20px; }
+  .bar { gap: 10px; }
+  .bar .wordmark { font-size: 1.24rem; }
+  .bar-end { gap: 8px; }
+  .parts { justify-self: center; gap: 0; font-size: .79rem; }
+  .parts li { white-space: normal; gap: 1px; }
+  .hint, #stenogramCount { display: none; }
+  /* Pe telefon privirea se apropie de cel care vorbește, ca o cameră. */
+  .scene { height: min(56.25vw, 45svh); }
+  .scene-photo, .bench { transition: transform .9s ease; transform-origin: var(--cam, 50%) 45%; }
+  .scene:has(.active.avatar-on) :is(.scene-photo, .bench) { transform: scale(var(--zoom, 2.1)); }
+  .scene:has(.member:nth-child(1).active) { --cam: 0%; --zoom: 2.6; }
+  .scene:has(.member:nth-child(2).active) { --cam: 12%; }
+  .scene:has(.member:nth-child(4).active) { --cam: 84%; }
+  .scene:has(.member:nth-child(5).active) { --cam: 100%; --zoom: 2.6; }
+  .scene:has(.active.avatar-on) .active::after { display: none; }
+  .speaker { margin-bottom: 10px; font-size: .8rem; }
+  body[data-session="mock"] .status, body[data-session="live"] .status { display: none; }
+  .answer-actions button { width: 100%; }
+  .answer textarea { min-height: 6rem; height: clamp(6rem, 16svh, 10rem); }
+  .question-text { font-size: 1.4rem; line-height: 1.26; }
+  .report { padding-inline: 18px; overflow-wrap: anywhere; }
+  .doc-table { font-size: .87rem; }
+  .doc-table .role { font-size: .79rem; }
+  .evidence .refs { white-space: normal; }
+  .floor { padding-block: 22px; gap: 24px; }
+  .verdict { grid-template-columns: 1fr; }
+  .status { max-width: 42vw; }
+  .room { padding-bottom: 12px; }
+}
+@media (max-width: 360px) {
+  .bar { grid-template-columns: 1fr auto; }
+  .parts { justify-self: start; }
+  .bar .wordmark { display: none; }
+}
+@media (min-width: 901px) and (max-height: 860px) {
+  .scene { height: max(24vw, 45svh); }
+  .floor { padding-block: 20px; }
+  .desk { gap: 6px; }
+  .answer textarea { min-height: 6rem; height: clamp(6rem, 16svh, 8rem); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .member img.neutral-poster, .member .avatar-slot, .seat .avatar-slot,
-  .waiting-hall, .member::after, .seat::after { transition: none; }
+  *, *::before, *::after { transition-duration: 0s !important; }
+}
+
+/* ---------- Pagina de test Anam (anam-test.html) folosește aceleași tokenuri ---------- */
+.shell { width: min(1200px, 100%); margin: 0 auto; padding: 24px var(--gutter); }
+.topbar { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 24px; }
+.topbar h1 { margin: 0; font: 400 var(--t-2xl)/1.1 var(--serif); }
+.eyebrow { margin: 0 0 4px; font-size: var(--t-sm); color: var(--muted); }
+.panel { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rule); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.shell .transcript { margin: 16px 0; max-height: 330px; overflow: auto; }
+.shell .report { margin-inline: 0; }
+.shell label { display: block; margin: 8px 0; font-size: var(--t-sm); color: var(--muted); }
+.shell input { font: inherit; color: var(--text); background: var(--ink-raised); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 8px 10px; }
+.hall-notice { margin: 0 0 24px; padding-left: 12px; border-left: 2px solid var(--risk); font-size: var(--t-sm); color: #fff; }
+.shell .line { display: block; }
+.shell .line b { display: block; margin-bottom: 2px; }
+
+/* Pagina de test: aceeași scenă, scaune fără felie (fotografia se vede direct). */
+.shell .room { padding: 0; margin-top: 24px; }
+.shell .scene { margin: 0; }
+.seats { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.seats > .seat { position: relative; min-width: 0; }
+.seats.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pair-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 53%; }
+.seats > .seat .avatar-slot { position: absolute; inset: 0; opacity: 0; transition: opacity var(--crossfade) ease; }
+.seats > .seat.avatar-on .avatar-slot { opacity: 1; }
+.seats > .seat video.avatar-live { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.seats > .seat .mock-avatar { position: absolute; inset: auto 0 0; padding: 6px 8px; background: rgba(0,0,0,.6); color: var(--muted); font-size: var(--t-xs); text-align: center; }
+.seats > .seat .tag {
+  position: absolute; z-index: 5; left: 50%; bottom: 5%; transform: translateX(-50%);
+  max-width: 92%; padding: 5px 12px 6px; text-align: center;
+  background: #efebe3; color: var(--paper-ink); box-shadow: 0 1px 0 rgba(0,0,0,.35);
+}
+.seats > .seat .tag strong, .seats > .seat .tag > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seats > .seat .tag strong { font: 600 var(--t-sm)/1.25 var(--serif); }
+.seats > .seat .tag > span { font-size: 11px; color: var(--paper-muted); }
+.shell h2 { margin: 0 0 8px; font: 400 var(--t-xl)/1.2 var(--serif); }
+.shell blockquote { margin: 14px 0; font: var(--t-lg)/1.5 var(--serif); }
+.shell textarea, .shell input:not([type=file]) { width: 100%; }
+.banner { margin: 16px 0; padding: 12px 14px; border-left: 2px solid var(--signal); background: var(--ink-raised); }
+
+/* ---------- Sosirea: fișa de prezentare și biletul cu textul ---------- */
+.hall[data-step="sheet"] #intro,
+.hall[data-step="prep"] .hall-copy { display: none; }
+.hall:is([data-step="sheet"], [data-step="prep"]) :is(nav, .hall-footer, .menu, .skip) { visibility: hidden; }
+.hall[data-step="sheet"]::before,
+.hall[data-step="prep"]::before { background: rgb(9 12 14 / .9); }
+.hall #stepSheet .hall-lede { margin-top: 16px; }
+.sheet-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin-top: 28px; }
+.field { display: grid; gap: 6px; }
+.field:has(textarea) { grid-column: 1 / -1; }
+.field span { font-size: var(--t-sm); color: #dedbd5; }
+.field input, .field textarea, .prep-notes textarea {
+  width: 100%; padding: 10px 12px;
+  font: 400 var(--t-md)/1.5 var(--sans); color: var(--text);
+  background: rgb(23 25 26 / .92);
+  border: 1px solid var(--rule-strong); border-radius: 4px;
+}
+.field textarea { resize: vertical; min-height: 3.2rem; }
+:is(.field input, .field textarea, .prep-notes textarea):focus { outline: none; border-color: var(--gold); }
+
+/* Biletul (hârtie) și analiza scrisă, una lângă alta. */
+.hall .prep {
+  grid-row: 2; align-self: center;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(24px, 4vw, 56px);
+  padding-block: clamp(24px, 5svh, 56px);
+  align-items: start;
+}
+.slip { padding: clamp(24px, 3vw, 40px); background: var(--paper); color: var(--paper-ink); }
+.hall .slip p, .hall .slip h2 { margin: 0; }
+.slip-kind { font: 600 var(--t-xs)/1.4 var(--sans); color: var(--paper-muted); }
+.hall .slip .slip-title { margin: 6px 0 20px; font: 500 var(--t-lg)/1.3 var(--display); letter-spacing: 0; color: var(--paper-ink); }
+.slip-text { margin: 0 0 24px; font: 500 clamp(1.35rem, 2vw, 1.75rem)/1.3 var(--display); text-wrap: pretty; }
+.hall .slip .slip-task { padding-top: 16px; border-top: 1px solid var(--paper-rule); font: var(--t-sm)/1.5 var(--sans); color: var(--paper-muted); }
+.prep-notes { display: grid; gap: 10px; }
+.prep-head { display: flex; justify-content: space-between; align-items: baseline; }
+.prep-head label { font-size: var(--t-sm); color: #dedbd5; }
+.prep-clock { font: 500 var(--t-xl)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.prep-clock.over { color: var(--risk); }
+.prep-notes textarea { min-height: 22rem; resize: vertical; }
+.prep-notes textarea:disabled { opacity: .6; }
+.prep .hall-actions { margin-top: 6px; }
+
+.desk-hint { margin: 0; font-size: var(--t-sm); color: var(--muted); min-height: 1.5em; }
+
+@media (max-width: 900px) {
+  .hall .prep { grid-template-columns: 1fr; }
+  .sheet-fields { grid-template-columns: 1fr; }
+  .prep-notes textarea { min-height: 14rem; }
+}
+/* Fața falsă din modul de test (?simulare), jos pe scaun. */
+.member .mock-avatar {
+  position: absolute; inset: auto 0 0; padding: 6px 8px;
+  background: rgba(0,0,0,.6); color: var(--muted);
+  font-size: var(--t-xs); text-align: center;
+}
+
+/* Planul scaunului: felia fotografiei la scara ei reală, decupată vertical
+   identic cu object-position, ca fața live să cadă pe omul din fotografie. */
+.plane { position: absolute; left: 0; width: 100%; aspect-ratio: 409.6 / 1152; top: var(--focus-y); transform: translateY(calc(var(--focus-y) * -1)); pointer-events: none; }
+.member .avatar-slot.fitted {
+  inset: auto; height: auto;
+  -webkit-mask: var(--mask) 0 0 / 100% 100% no-repeat; mask: var(--mask) 0 0 / 100% 100% no-repeat;
+}
+/* Decupat pe fiecare cadru (cutout.js): rămâne doar topirea spre haină. */
+.member .avatar-slot.fitted.cut { -webkit-mask-image: var(--edges); mask-image: var(--edges); }
+.member .avatar-slot.fitted :is(video, canvas).avatar-live { position: absolute; inset: 0; background: none; filter: var(--tone); }
+.member.active { z-index: 1; }
+/* Fără subtitrare în sală; cititoarele de ecran o primesc în continuare. */
+body[data-session="live"]:not(.captions) .question-text {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.plane::before {
+  content: ""; position: absolute; inset: 0; background: var(--behind, none) 0 0 / 100% 100% no-repeat;
+  opacity: 0; transition: opacity var(--crossfade) ease;
+}
+.member.avatar-on .plane::before { opacity: 1; }
+/* Aceeași înălțime tot interviul: sala nu sare când apare textul. */
+@media (min-width: 641px) {
+  body:is([data-session="live"], [data-session="deliberating"]) .scene { height: min(calc((100cqw + 2 * var(--gutter)) * 1152 / 2048), 57svh); }
+}
+/* Starea microfonului stă în butonul lui. */
+.btn-mic::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: #7fb069; }
+.btn-mic.off::before { background: var(--risk); }
+.btn-quiet.armed { color: var(--text); text-decoration-color: var(--risk); }
+/* Deliberarea se așteaptă pe hol, nu în fața comisiei. */
+.scene-hall { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
+body:is([data-session="deliberating"], [data-session="ended"]) .scene-hall { opacity: 1; }
+.verdict.unfinished { grid-template-columns: 1fr; }
+/* Fișa de prezentare încape pe un ecran obișnuit. */
+@media (min-width: 901px) {
+  .hall[data-step="sheet"] .hall-copy { max-width: min(64vw, 60rem); padding-block: clamp(20px, 4svh, 48px); }
+  .field:has(textarea) { grid-column: auto; }
+}
+.passage { font-size: 1.12rem; line-height: 1.35; margin-bottom: 16px; }
+.passage:not([hidden]) ~ .question-text { font-size: clamp(1.3rem, 1.7vw, 1.6rem); }
+.report .btn-again { margin-top: 28px; color: var(--paper-ink); border-color: var(--paper-ink); }
+.report .btn-again:hover { background: var(--paper-ink); color: var(--paper); }
+
+/* ---------- Accesibilitate și telefoane ---------- */
+button, .btn { min-height: 44px; }
+.samples button { padding-inline: 8px; }
+.evidence .refs a { display: inline-block; padding-block: 8px; }
+.report :focus-visible { outline-color: var(--paper-ink); }
+#activeLabel:focus, #reportTitle:focus { outline: none; }
+textarea, .field input, .field textarea, .prep-notes textarea { border-color: rgb(236 231 223 / .45); }
+:is(textarea, .field input):focus { outline: 2px solid var(--gold); outline-offset: 0; }
+.criterion-head h4 { margin: 0; font: 700 var(--t-lg)/1.4 var(--sans); }
+.doc-table tbody th { font-weight: inherit; text-align: left; }
+@media (max-width: 900px) {
+  /* Textul rămâne la vedere cât se scrie analiza. */
+  .hall .prep { gap: 20px; }
+  .slip { position: sticky; top: 0; z-index: 2; max-height: 38svh; overflow: auto; padding: 16px 18px; }
+  .hall .slip .slip-title { margin: 2px 0 8px; font-size: 1rem; }
+  .slip-text { margin-bottom: 12px; font-size: 1.12rem; }
+  .prep-notes textarea { min-height: 9rem; height: 34svh; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --bar-h: 44px; }
+  .bar { position: static; min-height: 44px; }
+  body .scene, body:is([data-session="live"], [data-session="deliberating"]) .scene { height: 38svh; --focus-y: 43%; }
+  .floor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding-block: 12px; }
+  .question-text { font-size: 1.15rem; }
+  .answer textarea { min-height: 4.5rem; height: 4.5rem; }
+  .slip { max-height: 44svh; }
 }

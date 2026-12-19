@@ -22,6 +22,14 @@ def _clamped_float(value: str | None, default: float, low: float, high: float) -
     return max(low, min(high, parsed))
 
 
+FACE_PROVIDERS = ("anam", "simli")
+
+
+def _face_provider(value: str | None) -> str:
+    normalized = (value or "").strip().lower()
+    return normalized if normalized in FACE_PROVIDERS else "anam"
+
+
 def _bool(value: str | None, default: bool = False) -> bool:
     if value is None:
         return default
@@ -72,6 +80,9 @@ class Settings:
     elevenlabs_api_key: str
     anam_avatars: dict[str, str]
     eleven_agents: dict[str, str]
+    # Furnizorul fețelor live pe calea browser + agenți ElevenLabs:
+    # "anam" (implicit) sau "simli" (fețe din SIMLI_FACE_<MEMBRU>).
+    face_provider: str = "anam"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -156,6 +167,7 @@ class Settings:
             elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY", "") or os.getenv("ELEVEN_API_KEY", ""),
             anam_avatars={c.id: (os.getenv(c.anam_env) or c.anam_avatar_default) for c in CHARACTERS},
             eleven_agents={c.id: (os.getenv(c.agent_env) or c.agent_default) for c in CHARACTERS},
+            face_provider=_face_provider(os.getenv("COMISIA_FACE_PROVIDER")),
         )
 
     def missing_live(self) -> list[str]:
@@ -189,6 +201,22 @@ class Settings:
         if not self.elevenlabs_api_key:
             missing.append("ELEVENLABS_API_KEY")
         return missing
+
+    def missing_simli_faces(self) -> list[str]:
+        """Ce lipsește pentru o sesiune Simli + agent ElevenLabs din browser."""
+        missing = []
+        if not self.simli_api_key:
+            missing.append("SIMLI_API_KEY")
+        if not self.elevenlabs_api_key:
+            missing.append("ELEVENLABS_API_KEY")
+        return missing
+
+    def face_ids(self) -> dict[str, str]:
+        """ID-ul feței per membru, la furnizorul activ."""
+        return self.faces if self.face_provider == "simli" else self.anam_avatars
+
+    def missing_faces(self) -> list[str]:
+        return self.missing_simli_faces() if self.face_provider == "simli" else self.missing_anam()
 
     def require_live(self) -> None:
         missing = self.missing_live()

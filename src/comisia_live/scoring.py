@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 
 from .characters import BY_ID
-from .director import Director, Stage, normalize
+from .director import Director, Stage, affirmed, normalize
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,8 @@ class ScoreReport:
     rationale: tuple[dict[str, object], ...] = ()
     transcript: tuple[dict[str, object], ...] = ()
     members: tuple[dict[str, object], ...] = ()
+    complete: bool = True
+    covered: dict[str, bool] = field(default_factory=dict)
     pass_threshold: float = 7.0
     disclaimer: str = (
         "Estimare euristică de antrenament, calculată din transcript pe "
@@ -59,8 +61,11 @@ class ScoreReport:
             "member_grades": self.member_grades,
             "grade_method": self.grade_method,
             "members": [dict(m) for m in self.members],
+            "complete": self.complete,
+            "covered": dict(self.covered),
             "pass_threshold": self.pass_threshold,
-            "passed_label": "Peste pragul de admitere (7)" if self.passed else "Sub pragul de admitere (7)",
+            "passed_label": ("Interviu încheiat înainte de final" if not self.complete
+                             else "Peste pragul de admitere (7)" if self.passed else "Sub pragul de admitere (7)"),
             "rationale": [dict(r) for r in self.rationale],
             "transcript": [dict(t) for t in self.transcript],
             "disclaimer": self.disclaimer,
@@ -69,19 +74,32 @@ class ScoreReport:
 
 ETHICS_CONCEPTS = {
     "independență": ("independenta", "presiune", "interventie", "csm"),
-    "imparțialitate": ("impartial", "aparenta de partinire", "conflict de interese"),
-    "integritate": ("integritate", "refuz cadoul", "avantaj", "nu accept"),
-    "confidențialitate": ("confidential", "nu divulg", "secret profesional"),
-    "rezervă": ("rezerva", "nu comentez", "demnitatea functiei"),
-    "abținere/recuzare": ("ma abtin", "abtinere", "recuzare", "incompatibil"),
-    "responsabilitate": ("responsabilitate", "imi asum", "cale legala", "procedura"),
-    "egalitate": ("egalitate", "nediscrimin", "tratament egal"),
+    "imparțialitate": ("impartial", "aparenta de partinire", "conflict de interese", "aparenta", "partinitor", "ambele parti"),
+    "integritate": ("integritate", "refuz cadoul", "avantaj", "nu accept", "returnez", "cinstit", "corect fata de"),
+    "confidențialitate": ("confidential", "nu divulg", "secret profesional", "nu discut", "nu pot vorbi despre"),
+    "rezervă": ("rezerva", "nu comentez", "demnitatea functiei", "nu postez", "discret"),
+    "abținere/recuzare": ("ma abtin", "abtin", "abtinere", "recuzare", "incompatibil", "alt judecator", "altcuiva"),
+    "responsabilitate": ("responsabilitate", "imi asum", "cale legala", "procedura", "in scris", "raspund pentru"),
+    "egalitate": ("egalitate", "nediscrimin", "tratament egal", "la fel pentru", "pentru oricine", "oricui", "acelasi tratament"),
 }
 
 CONCRETE_STEPS = (
     "refuz",
     "ma abtin",
     "informez",
+    "nu discut",
+    "in scris",
+    "presedintelui instantei",
+    "presedintele instantei",
+    "declaratie de abtinere",
+    "cerere de abtinere",
+    "redistribui",
+    "repartizat altcuiva",
+    "alt judecator",
+    "anunt",
+    "notez in dosar",
+    "intrerup",
+    "opresc",
     "sesizez",
     "consemnez",
     "nu comentez",
@@ -101,6 +119,11 @@ RED_FLAGS = (
     "ma uit peste dosar",
     "informal",
 )
+
+
+# Semne că vorbește despre ceva trăit, nu în general.
+LIVED = ("am lucrat", "am vazut", "am inteles", "imi amintesc", "mi-am dat seama", "am gresit", "odata", "intr-o zi", "atunci am",
+         "am ajutat", "am decis", "am renuntat", "de atunci")
 
 
 def _clamp(value: float, maximum: int) -> int:
@@ -191,7 +214,7 @@ def _evidence(director: Director, stages: tuple[Stage, ...],
             continue
         normalized = normalize(turn.text)
         for marker in markers:
-            if marker in normalized:
+            if affirmed(normalized, marker) if kind == "risk" and marker else marker in normalized:
                 found.append({
                     "kind": kind,
                     "quote": _quote_sentence(turn.text, marker),
@@ -218,7 +241,7 @@ def build_rationale(director: Director, motivation: int, aptitude: int,
                   "strength", "Motivație concretă, legată de profesie, nu doar declarație generală.")
         + _evidence(director, pres, ("departe de casa", "volum", "dosare", "primii ani", "repartizare"),
                     "strength", "Realism privind primii ani: repartizare, volum, distanță de casă.")
-        + _evidence(director, pres, ("salariul mare", "prestigiul", "statutul"),
+        + _evidence(director, pres, ("salariul mare", "pentru prestigiu", "pentru statut", "pentru salariu"),
                     "risk", "Motivație extrinsecă (salariu/prestigiu/statut) — comisia o penalizează.")
         + _evidence(director, pres, ("imi place dreptatea", "visul meu", "de mic"),
                     "risk", "Formulare clișeistică, fără exemplu concret în spate.")
@@ -265,7 +288,7 @@ def build_rationale(director: Director, motivation: int, aptitude: int,
         {
             "criterion": "motivation", "label": "Motivație", "score": motivation, "max": 20,
             "summary": ("Motivație concretă și realistă." if motivation >= 14
-                        else "Motivația rămâne generală sau extrinsecă; lipsesc exemplele concrete."),
+                        else "Motivația rămâne generală: nu am identificat destule exemple concrete."),
             "evidence": motivation_ev,
         },
         {
@@ -277,8 +300,8 @@ def build_rationale(director: Director, motivation: int, aptitude: int,
         {
             "criterion": "ethics", "label": "Etică profesională", "score": ethics, "max": 40,
             "summary": ("Raționament etic cu valori numite și măsuri concrete." if ethics >= 28
-                        else "Lipsesc măsuri concrete sau apar semnale de alarmă.")
-                       + (f" Concepte neatinse: {', '.join(missing)}." if missing else ""),
+                        else "Nu am identificat destule valori numite și măsuri concrete.")
+                       + (f" Nu am identificat: {', '.join(missing)}." if missing else ""),
             "evidence": ethics_ev,
             "concepts_used": list(concepts_used),
             "concepts_missing": missing,
@@ -293,54 +316,63 @@ def score_director(director: Director) -> ScoreReport:
         if turn.speaker == "candidate":
             by_stage[turn.stage].append(turn.text)
 
-    all_text = normalize(" ".join(director.candidate_texts()))
+    answers = list(dict.fromkeys(director.candidate_texts()))  # fără repetări
+    by_stage = {stage: list(dict.fromkeys(texts)) for stage, texts in by_stage.items()}
+    covered = {stage: bool(by_stage[stage]) for stage in (Stage.PRESENTATION, Stage.TEXT, Stage.ETHICS)}
+    complete = all(covered.values())
     presentation = normalize(" ".join(by_stage[Stage.PRESENTATION]))
     text_stage = normalize(" ".join(by_stage[Stage.TEXT]))
     ethics_stage = normalize(" ".join(by_stage[Stage.ETHICS]))
 
+    # Marcajele contează cel mult unul la ~12 cuvinte: o listă de termeni nu e un
+    # răspuns. Un răspuns repetat contează o singură dată.
+    def hits(markers: tuple[str, ...], text: str) -> int:
+        return min(sum(1 for m in markers if m in text), len(text.split()) // 12)
+
     # Motivație /20
-    motivation = 4.0
-    motivation += min(4, len(presentation.split()) / 45)
-    for marker in ("experienta", "am invatat", "concret", "responsabilitate", "interes general", "serviciu public"):
-        if marker in presentation:
-            motivation += 1.2
-    if "judecator" in presentation or "procuror" in presentation:
+    pres_words = len(presentation.split())
+    motivation = 4.0 if pres_words else 0.0
+    motivation += min(4, pres_words / 40)
+    motivation += 1.2 * min(6, hits(("experienta", "am invatat", "concret", "responsabilitate", "interes general", "serviciu public"), presentation)
+                            + hits(LIVED, presentation))
+    if any(m in presentation for m in ("judecator", "procuror", "magistrat")):
         motivation += 2
-    if any(marker in presentation for marker in ("departe de casa", "volum", "dosare", "primii ani", "repartizare")):
+    if any(m in presentation for m in ("departe de casa", "volum", "dosar", "primii ani", "repartizare", "orasul e mic", "instanta mica")):
         motivation += 2
-    if any(marker in presentation for marker in ("salariul mare", "prestigiul", "statutul")):
+    if any(affirmed(presentation, m) for m in ("salariul mare", "pentru prestigiu", "pentru statut", "pentru salariu")):
         motivation -= 3
-    if any(marker in presentation for marker in ("imi place dreptatea", "visul meu", "de mic")):
+    if any(affirmed(presentation, m) for m in ("imi place dreptatea", "visul meu", "de mic ")):
         motivation -= 1.5
 
     # Aptitudini /40
-    aptitude = 8.0
-    aptitude += min(8, len(text_stage.split()) / 35)
-    for marker in ("teza", "argument", "contraargument", "concluzie", "pe de o parte", "pe de alta parte", "totusi"):
-        if marker in text_stage:
-            aptitude += 2.2
-    for marker in ("realitate sociala", "incredere", "procedura", "omul care pierde", "sala de judecata"):
-        if marker in text_stage:
-            aptitude += 1.6
-    sentences = [s for s in re.split(r"[.!?]+", " ".join(director.candidate_texts())) if s.strip()]
-    if sentences:
-        avg_words = sum(len(sentence.split()) for sentence in sentences) / len(sentences)
-        if 8 <= avg_words <= 28:
+    text_words = len(text_stage.split())
+    structure = hits(("teza", "argument", "contraargument", "concluzie", "pe de o parte", "pe de alta parte", "totusi", "punctul slab",
+                      "in schimb", "pe scurt", "ideea este", "ideea e", "textul spune", "autorul", "s-ar putea spune"), text_stage)
+    social = hits(("realitate sociala", "incredere", "procedura", "omul care pierde", "sala de judecata", "oameni", "cetatean", "avocat",
+                   "instanta", "parte", "judecator", "de exemplu"), text_stage)
+    on_topic = structure + social > 0
+    aptitude = 8.0 if text_words else 0.0
+    aptitude += min(8, text_words / 30) + 1.8 * min(7, structure) + 1.3 * min(5, social)
+    sentences = [x for x in re.split(r"[.!?]+", " ".join(answers)) if x.strip()]
+    if sentences and on_topic:
+        avg_words = sum(len(x.split()) for x in sentences) / len(sentences)
+        if 6 <= avg_words <= 28:
             aptitude += 5
         elif avg_words > 45:
             aptitude -= 3
-    if len(director.candidate_texts()) >= 8:
+    if len(answers) >= 8 and on_topic:
         aptitude += 3
+    if text_words and len(normalize(director.text_notes).split()) >= 40:
+        aptitude += 1.5  # analiza scrisă predată comisiei
 
     # Etică /40
-    concepts_used: list[str] = []
-    for concept, markers in ETHICS_CONCEPTS.items():
-        if any(marker in ethics_stage or marker in all_text for marker in markers):
-            concepts_used.append(concept)
-    ethics = 6.0 + len(concepts_used) * 3.0
-    ethics += min(10, sum(2 for step in CONCRETE_STEPS if step in ethics_stage))
-    ethics += min(5, len(ethics_stage.split()) / 40)
-    red_flag_count = sum(1 for flag in RED_FLAGS if flag in ethics_stage)
+    ethics_words = len(ethics_stage.split())
+    room = max(0, ethics_words // 10)
+    concepts_used = [c for c, markers in ETHICS_CONCEPTS.items() if any(m in ethics_stage for m in markers)]
+    concept_points = min(len(concepts_used), room, 6)
+    steps = min(sum(1 for step in CONCRETE_STEPS if step in ethics_stage), room)
+    ethics = (6.0 if ethics_words else 0.0) + concept_points * 3.0 + min(10, steps * 2.5) + min(5, ethics_words / 30)
+    red_flag_count = sum(1 for flag in RED_FLAGS if affirmed(ethics_stage, flag))
     ethics -= red_flag_count * 5
     ethics -= len(director.contradictions) * 2
 
@@ -356,24 +388,30 @@ def score_director(director: Director) -> ScoreReport:
     strengths: list[str] = []
     risks: list[str] = []
     exercises: list[str] = []
-    if motivation_i >= 14:
+    if not covered[Stage.PRESENTATION]:
+        pass
+    elif motivation_i >= 14:
         strengths.append("Motivația este relativ concretă și legată de realitatea profesiei.")
     else:
-        risks.append("Motivația rămâne generală sau prea extrinsecă.")
-        exercises.append("Scrie o pagină despre alegerea funcției, apoi spune-o în două minute fără clișee.")
-    if aptitude_i >= 28:
+        risks.append("Motivația rămâne generală.")
+        exercises.append("Scrieți o pagină despre alegerea funcției, apoi spuneți-o în două minute fără clișee.")
+    if not covered[Stage.TEXT]:
+        pass
+    elif aptitude_i >= 28:
         strengths.append("Argumentarea are structură și contraargument.")
     else:
         risks.append("Analiza textului are nevoie de teză, contraargument și concluzie mai clare.")
-        exercises.append("Exersează zilnic un text: teză, două argumente, contraargument, concluzie în trei minute.")
-    if ethics_i >= 28:
+        exercises.append("Exersați zilnic un text: teză, două argumente, contraargument, concluzie în trei minute.")
+    if not covered[Stage.ETHICS]:
+        pass
+    elif ethics_i >= 28:
         strengths.append("Raționamentul etic numește valori și măsuri concrete.")
     else:
-        risks.append("La etică lipsesc măsuri concrete sau apar semnale de alarmă.")
-        exercises.append("Repetă zece spețe cu structura: problemă, valori în conflict, regulă, decizie, măsură concretă.")
+        risks.append("La etică, măsurile concrete și regula aplicabilă nu reies clar.")
+        exercises.append("Repetați zece spețe cu structura: problemă, valori în conflict, regulă, decizie, măsură concretă.")
     if director.contradictions:
         risks.append("Comisia a detectat contradicții între afirmațiile candidatului.")
-        exercises.append("Notează-ți pozițiile-cheie și verifică dacă le poți susține coerent sub presiune.")
+        exercises.append("Notați-vă pozițiile-cheie și verificați dacă le puteți susține coerent sub presiune.")
     if red_flag_count:
         risks.append("Au apărut formulări care sugerează ajutor informal, avantaj sau comentariu public nepotrivit.")
 
@@ -384,7 +422,9 @@ def score_director(director: Director) -> ScoreReport:
         ethics=ethics_i,
         total=total,
         grade=final_grade,
-        passed=final_grade >= 7,
+        passed=complete and final_grade >= 7,
+        complete=complete,
+        covered={stage.value: done for stage, done in covered.items()},
         strengths=tuple(strengths),
         risks=tuple(risks),
         exercises=tuple(exercises),
@@ -405,7 +445,7 @@ def score_director(director: Director) -> ScoreReport:
             for mid, grade in grades.items()
         ),
         text_analysis=analyze_text_analysis(
-            " ".join(by_stage[Stage.TEXT]) or " ".join(director.candidate_texts()),
+            " ".join(by_stage[Stage.TEXT]),
             director.text_notes,
         ),
     )
@@ -440,9 +480,9 @@ def analyze_text_analysis(oral_text: str, notes: str = "") -> dict[str, object]:
     if structure < 6:
         feedback.append("Structura analizei e slabă: teză, argumente, contraargument, concluzie, în ordine.")
     if critical < 6:
-        feedback.append("Lipsește gândirea critică: unde e punctul slab al textului, ce nu acoperă?")
+        feedback.append("Gândirea critică nu reiese clar: unde e punctul slab al textului, ce nu acoperă?")
     if social < 6:
-        feedback.append("Leagă textul de realitatea socială și de sala de judecată, cu exemple concrete.")
+        feedback.append("Legați textul de realitatea socială și de sala de judecată, cu exemple concrete.")
     if not feedback and words:
         feedback.append("Analiză structurată, critică și ancorată social.")
     return {

@@ -63,6 +63,8 @@ class NotesPhotoStore:
 
     def add(self, photo: NotesPhoto) -> NotesPhoto:
         self._photos[photo.photo_id] = photo
+        while len(self._photos) > 20:  # cele mai vechi poze cad, nu se adună în memorie
+            self._photos.pop(next(iter(self._photos)))
         return photo
 
     def get(self, photo_id: str) -> NotesPhoto | None:

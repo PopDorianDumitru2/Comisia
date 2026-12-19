@@ -6,13 +6,15 @@ import hmac
 import json
 import mimetypes
 import random
+import re
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .anam import AnamError, create_anam_session
+from .anam import AnamError, agent_signed_url, create_anam_session
+from .simli_face import create_simli_session
 from .budget import budget_snapshot
 from .config import Settings
 from .gate import SessionGate
@@ -20,6 +22,7 @@ from .content import (PRESENTATION_SHEET_FIELDS, REALISTIC_TIMING, TEXT_ANALYSIS
                       choose_ethics_case, choose_unseen_text, ethics_case_context,
                       formal_opening, stage_transition, unseen_text_context)
 from .grading import grade_conversations, grade_transcript
+from .interview import InterviewStore
 from .notes_photo import (NotesPhotoError, NotesPhotoStore, decode_photo_data_url,
                           notes_for_scoring)
 
@@ -74,6 +77,21 @@ def create_livekit_token(settings: Settings, room: str, identity: str, name: str
     return f"{signing_input}.{_b64url(signature)}"
 
 
+def byte_range(header: str | None, size: int) -> tuple[int, ...] | None:
+    """„bytes=a-b” -> (start, end) inclusiv; None = tot fișierul; () = în afara lui."""
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", (header or "").strip())
+    if not match or not any(match.groups()):
+        return None
+    first, last = match.groups()
+    if not first:
+        start, end = max(0, size - int(last)), size - 1
+    else:
+        start, end = int(first), min(int(last), size - 1) if last else size - 1
+        if last and int(last) < start:
+            return None
+    return (start, end) if start <= end else ()
+
+
 def is_authorized(authorization: str | None, access_code: str) -> bool:
     """Basic Auth cu parolă = codul de acces (utilizatorul e ignorat).
 
@@ -89,7 +107,7 @@ def is_authorized(authorization: str | None, access_code: str) -> bool:
     except (ValueError, UnicodeDecodeError):
         return False
     _, _, password = decoded.partition(":")
-    return hmac.compare_digest(password, access_code)
+    return hmac.compare_digest(password.encode("utf-8"), access_code.encode("utf-8"))
 
 
 def _make_gate(settings: Settings) -> SessionGate:
@@ -110,6 +128,9 @@ class Handler(BaseHTTPRequestHandler):
     # ajunge la comisie în copii la intrarea în sală (metodologia oficială).
     notes_photos = NotesPhotoStore()
     ANAM_MAX_STARTS_PER_TICKET = 40
+    interviews = InterviewStore()
+    improvise_times: list[float] = []
+    IMPROVISE_PER_HOUR = 400  # plafon global, indiferent câte interviuri se deschid
 
     def _require_auth(self) -> bool:
         if is_authorized(self.headers.get("Authorization"), self.settings.access_code):
@@ -121,6 +142,25 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self) -> None:  # noqa: N802 - API http.server
+        self._guarded(self._get)
+
+    def do_POST(self) -> None:  # noqa: N802 - API http.server
+        # Doar pagina noastră: altă pagină deschisă în același browser nu are
+        # voie să pornească sesiuni plătite pe un server local.
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc != (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""):
+            self._json({"error": "Origine nepermisă"}, status=403)
+            return
+        self._guarded(self._post)
+
+    def _guarded(self, handle) -> None:
+        try:
+            handle()
+        except (ValueError, TypeError, OverflowError) as error:
+            print(f"Cerere invalidă {self.path[:80]!r}: {type(error).__name__}: {error}")
+            self._json({"error": "Cerere invalidă"}, status=400)
+
+    def _get(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path != "/api/health" and not self._require_auth():
             return
@@ -142,16 +182,11 @@ class Handler(BaseHTTPRequestHandler):
                     "presentation_sheet_fields": list(PRESENTATION_SHEET_FIELDS),
                     "formal_opening": formal_opening(),
                     "transitions": {k: stage_transition(k) for k in ("text", "etica", "deliberare", "final")},
-                    "anam": {
-                        "enabled": self.settings.anam_enabled,
-                        "mock": self.settings.mock,
-                        "missing": self.settings.missing_anam(),
-                        # Doar disponibilitatea feței, nu ID-urile/cheile.
-                        "members": {
-                            member_id: bool(avatar_id)
-                            for member_id, avatar_id in self.settings.anam_avatars.items()
-                        },
-                    },
+                    "face_provider": self.settings.face_provider,
+                    # Cheia rămâne "anam" pentru frontendul existent, dar descrie
+                    # furnizorul activ de fețe (COMISIA_FACE_PROVIDER).
+                    "anam": self._faces_config(),
+                    "faces": self._faces_config(),
                     "session_gate": self.gate.snapshot(),
                     "simli": {
                         "enabled": self.settings.simli_enabled,
@@ -176,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             params = parse_qs(parsed.query)
             exclude = tuple(x for x in params.get("exclude", [""])[0].split(",") if x)
             seed_raw = params.get("seed", [""])[0]
-            rng = random.Random(int(seed_raw)) if seed_raw.isdigit() else random.Random()
+            rng = random.Random(int(seed_raw)) if seed_raw.isdecimal() else random.Random()
             case = choose_unseen_text(rng, exclude)
             self._json({
                 "phase": "waiting_room",  # pregătire înainte de intrare, fără gate
@@ -192,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
             # Speța se extrage abia la etapa eticii (nu e cunoscută înainte).
             params = parse_qs(parsed.query)
             seed_raw = params.get("seed", [""])[0]
-            rng = random.Random(int(seed_raw)) if seed_raw.isdigit() else random.Random()
+            rng = random.Random(int(seed_raw)) if seed_raw.isdecimal() else random.Random()
             case = choose_ethics_case(rng)
             self._json({"case": case, "context_template": ethics_case_context(case),
                         "transition": stage_transition("etica")})
@@ -202,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._static(parsed.path)
 
-    def do_POST(self) -> None:  # noqa: N802 - API http.server
+    def _post(self) -> None:
         if not self._require_auth():
             return
         parsed = urlparse(self.path)
@@ -211,14 +246,31 @@ class Handler(BaseHTTPRequestHandler):
             "/api/session/heartbeat",
             "/api/session/release",
             "/api/anam/session-token",
+            "/api/face/session",
             "/api/report",
             "/api/notes-photo",
+            "/api/interview/start",
+            "/api/interview/answer",
+            "/api/interview/improvise",
         ):
             self.send_error(404)
             return
-        body = self._read_json(max_bytes=12 * 1024 * 1024 if parsed.path == "/api/notes-photo" else 65536)
+        limit = {"/api/notes-photo": 12 * 1024 * 1024, "/api/report": 1024 * 1024}.get(parsed.path, 65536)
+        if int(self.headers.get("Content-Length") or 0) > limit:
+            self._json({"error": "Cererea este prea mare"}, status=413)
+            return
+        body = self._read_json(max_bytes=limit)
         if body is None:
             self._json({"error": "JSON invalid"}, status=400)
+            return
+        if parsed.path == "/api/interview/start":
+            self._interview_start(body)
+            return
+        if parsed.path == "/api/interview/improvise":
+            self._interview_improvise(body)
+            return
+        if parsed.path == "/api/interview/answer":
+            self._interview_answer(body)
             return
         if parsed.path == "/api/notes-photo":
             self._notes_photo(body)
@@ -226,8 +278,8 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/report":
             self._report(body)
             return
-        if parsed.path == "/api/anam/session-token":
-            self._anam_session_token(body)
+        if parsed.path in ("/api/anam/session-token", "/api/face/session"):
+            self._face_session(body)
             return
         if parsed.path == "/api/session/acquire":
             client_id = str(body.get("client_id") or "")[:128] or None
@@ -242,6 +294,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(status.as_dict(), status=200 if status.state != "unknown" else 404)
             return
         released = self.gate.release(ticket)
+        self.anam_starts.pop(ticket, None)
         self._json({"released": released, **self.gate.snapshot()})
 
     def _read_json(self, max_bytes: int = 65536) -> dict[str, object] | None:
@@ -257,8 +310,18 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return data if isinstance(data, dict) else None
 
-    def _anam_session_token(self, body: dict[str, object]) -> None:
-        """O sesiune Anam per tur de vorbire, pentru membrul cerut.
+    def _faces_config(self) -> dict[str, object]:
+        return {
+            "provider": self.settings.face_provider,
+            "enabled": self.settings.anam_enabled,
+            "mock": self.settings.mock,
+            "missing": self.settings.missing_faces(),
+            # Doar disponibilitatea feței, nu ID-urile/cheile.
+            "members": {member_id: bool(face_id) for member_id, face_id in self.settings.face_ids().items()},
+        }
+
+    def _face_session(self, body: dict[str, object]) -> None:
+        """O sesiune de față per tur de vorbire, la furnizorul activ (Anam/Simli).
 
         Live: cere bilet admis în gate (nimeni peste sesiunea activă) și
         cheile din env. Membru fără avatar încă -> fallback pe loop, nu eroare.
@@ -274,19 +337,79 @@ class Handler(BaseHTTPRequestHandler):
                 return
             starts = self.anam_starts.get(ticket, 0)
             if starts >= self.ANAM_MAX_STARTS_PER_TICKET:
-                self._json({"error": "Plafon de porniri Anam atins pentru sesiunea aceasta"}, status=429)
+                self._json({"error": "Plafon de porniri ale fețelor atins pentru sesiunea aceasta"}, status=429)
                 return
             self.anam_starts[ticket] = starts + 1
         try:
-            result = create_anam_session(
+            create = create_simli_session if self.settings.face_provider == "simli" else create_anam_session
+            result = create(
                 self.settings,
                 member_id,
                 context_summary=str(body.get("context_summary") or ""),
+                first_line=str(body.get("first_line") or ""),
+                director_instruction=str(body.get("director_instruction") or ""),
             )
         except AnamError as error:
             self._json({"error": error.message}, status=error.status)
             return
         self._json(result)
+
+    def _interview_start(self, body: dict[str, object]) -> None:
+        """Intrarea în sală: fișa + textul extras + analiza scrisă ajung la
+        comisie; directorul dă deschiderea formală a președintei. Nu consumă
+        minute (doar logică locală); fețele se cer separat, pe gate."""
+        sheet = body.get("sheet") if isinstance(body.get("sheet"), dict) else {}
+        try:
+            overtime = int(body.get("prep_overtime_seconds") or 0)
+        except (TypeError, ValueError):
+            overtime = 0
+        interview_id, decision = self.interviews.start(
+            sheet=sheet,
+            text_id=str(body.get("text_id") or ""),
+            written_analysis=str(body.get("written_analysis") or ""),
+            prep_overtime_seconds=overtime,
+        )
+        self._json({"interview_id": interview_id, "decision": decision})
+
+    def _interview_improvise(self, body: dict[str, object]) -> None:
+        """Legătura text prin care membrul își formulează singur întrebarea."""
+        member_id = str(body.get("member_id") or "")
+        settings = self.settings
+        interview_id = str(body.get("interview_id") or "")
+        preview = None
+        if body.get("answer"):
+            if not settings.mock and not self.gate.is_admitted(str(body.get("ticket_id") or "")):
+                self._json({"error": "Bilet inactiv"}, status=409)
+                return
+            preview = self.interviews.preview(interview_id, str(body["answer"]))
+            if not preview or not preview["brief"]:
+                self._json({"url": ""})
+                return
+        target = str(preview["member_id"]) if preview else member_id
+        if settings.mock or not settings.elevenlabs_api_key or not settings.eleven_agents.get(target):
+            self._json({"url": ""})  # se folosește întrebarea de rezervă
+            return
+        now = time.monotonic()
+        self.improvise_times[:] = [t for t in self.improvise_times if now - t < 3600]
+        if len(self.improvise_times) >= self.IMPROVISE_PER_HOUR:
+            self._json({"url": ""})
+            return
+        self.improvise_times.append(now)
+        if not self.interviews.may_improvise(interview_id, member_id):
+            self._json({"error": "Membrul nu are cuvântul"}, status=409)
+            return
+        try:
+            self._json({"url": agent_signed_url(settings, target), "decision": preview})
+        except AnamError as error:
+            self._json({"error": error.message}, status=error.status)
+
+    def _interview_answer(self, body: dict[str, object]) -> None:
+        """Răspunsul candidatului -> decizia următoare a directorului."""
+        decision = self.interviews.answer(str(body.get("interview_id") or ""), str(body.get("text") or ""))
+        if decision is None:
+            self._json({"error": "Interviu necunoscut sau expirat"}, status=404)
+            return
+        self._json({"decision": decision})
 
     def _notes_photo(self, body: dict[str, object]) -> None:
         """Primește poza notițelor scrise de mână (data URL base64), din
@@ -315,7 +438,7 @@ class Handler(BaseHTTPRequestHandler):
         cheia din env, bilet admis în gate. Mock/test: transcript trimis de
         frontend (evenimentele SDK Anam), notat tot în backend.
         """
-        conversation_ids = [str(x) for x in body.get("conversation_ids") or [] if str(x)]
+        conversation_ids = [str(x) for x in (body.get("conversation_ids") if isinstance(body.get("conversation_ids"), list) else []) if str(x)]
         transcript = body.get("transcript")
         try:
             if conversation_ids and not self.settings.mock:
@@ -399,19 +522,37 @@ class Handler(BaseHTTPRequestHandler):
             return
         content_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
         data = candidate.read_bytes()
-        self.send_response(200)
+        video = content_type.startswith("video/")
+        # Safari redă video doar cu cereri parțiale (Range).
+        part = byte_range(self.headers.get("Range"), len(data)) if video else None
+        if part == ():
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{len(data)}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(206 if part else 200)
+        if part:
+            start, end = part
+            self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
+            data = data[start:end + 1]
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        if video:
+            self.send_header("Accept-Ranges", "bytes")
+        # Gesturile comisiei se reiau des: nu le descărcăm de fiecare dată.
+        self.send_header("Cache-Control", "private, max-age=3600" if video else "no-store")
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+            pass  # browserul a renunțat la clip
 
     def _json(self, payload: dict[str, object], status: int = 200) -> None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(data)
 
@@ -421,11 +562,13 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     settings = Settings.from_env()
+    if not settings.mock and not settings.access_code and settings.host not in ("127.0.0.1", "localhost", "::1"):
+        raise SystemExit("Refuz să pornesc live pe o adresă publică fără COMISIA_ACCESS_CODE: oricine ar putea consuma minutele.")
     Handler.settings = settings
     Handler.gate = _make_gate(settings)
     server = ThreadingHTTPServer((settings.host, settings.token_port), Handler)
     print(f"Comisia Live frontend: http://{settings.host}:{settings.token_port}")
-    print("Mod mock activ." if settings.mock else "Mod live: tokenurile includ dispatch către agent.")
+    print("Mod mock activ." if settings.mock else f"Mod live: furnizor de fețe {settings.face_provider}.")
     server.serve_forever()
 
 

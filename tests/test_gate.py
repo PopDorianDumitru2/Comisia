@@ -67,7 +67,13 @@ def test_queued_entry_expires_without_heartbeat():
     second = gate.acquire("b")
     clock.advance(30)
     gate.heartbeat(first.ticket_id)
-    clock.advance(20)  # al doilea a abandonat coada
+    clock.advance(20)  # un tab din fundal trimite rar: nu își pierde locul
+    assert gate.status(second.ticket_id).state == "queued"
+    gate.heartbeat(first.ticket_id)
+    for _ in range(5):
+        clock.advance(30)
+        gate.heartbeat(first.ticket_id)
+    # al doilea a abandonat coada
     assert gate.status(second.ticket_id).state == "unknown"
     assert gate.status(first.ticket_id).state == "active"
     assert gate.snapshot()["queued_sessions"] == 0

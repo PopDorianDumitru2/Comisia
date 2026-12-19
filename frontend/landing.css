@@ -1,0 +1,323 @@
+@font-face {
+  font-family: "IBM Plex Sans Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-sans-condensed-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Sans Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-sans-condensed-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-sans-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-sans-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+.app {
+  --ink: #0d0f10;
+  --ink-raised: #17191a;
+  --gold: #e6c793;
+  --text: #faf6ef;
+  --signal: var(--gold);
+  --muted: #bbb6ad;
+  --faint: #a09b93;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --display: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+}
+body[data-phase="hall"] :is(.bar, .room, .report),
+body[data-phase="room"] .hall { display: none; }
+body:has(dialog[open]) { overflow: hidden; }
+
+.hall {
+  --edge: max(6.25vw, (100vw - 1440px) / 2);
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding-inline: var(--edge);
+  overflow: clip;
+  background: #0d0f10;
+}
+.doorway, .hall::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  object-fit: cover;
+  object-position: 69% 24%;
+}
+.doorway { filter: saturate(.72); }
+.hall::before {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(to bottom, rgb(9 12 14 / .9), rgb(9 12 14 / .68) 8%, transparent 24%, transparent 63%, #0d0f10f7 100%),
+    linear-gradient(to right, rgb(11 14 16 / .83), rgb(10 13 16 / .5) 42%, transparent 71%);
+}
+.hall button:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: color .2s, background-color .2s, transform .2s;
+}
+.hall button:not(.btn):hover:enabled { color: var(--gold); }
+.hall button:active:enabled { transform: scale(.98); }
+.hall .icon {
+  display: inline-block;
+  flex: none;
+  width: 22px;
+  aspect-ratio: 1;
+  background: currentColor;
+  mask: var(--image) center / contain no-repeat;
+}
+.arrow { --image: url(assets/icons/arrow-right.svg); }
+.mic { --image: url(assets/icons/microphone.svg); }
+.pen { --image: url(assets/icons/pen-nib.svg); }
+.sound { --image: url(assets/icons/speaker-slash.svg); }
+.sound[aria-pressed=true] { --image: url(assets/icons/speaker-high.svg); color: var(--gold); }
+.menu { --image: url(assets/icons/list.svg); }
+.close, .menu[aria-expanded=true] { --image: url(assets/icons/x.svg); }
+
+.skip { position: absolute; top: -100px; color: var(--text); background: var(--ink); padding: 12px; z-index: 3; }
+.skip:focus { top: 4px; }
+.app button { touch-action: manipulation; }
+.app ::selection { background: var(--gold); color: var(--ink); }
+.app textarea { caret-color: var(--gold); }
+.identity { display: flex; align-items: center; gap: 22px; }
+.product-name { font-size: .88rem; color: #ddd6c9; border-left: 1px solid var(--rule-strong); padding-left: 20px; }
+.masthead {
+  position: relative;
+  z-index: 1;
+  min-height: clamp(76px, 10.8svh, 100px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  border-bottom: 1px solid rgb(250 246 239 / .21);
+}
+.wordmark {
+  font: 650 1.94rem/1 var(--sans);
+  letter-spacing: -.04em;
+}
+.masthead nav { display: flex; gap: clamp(20px, 2.6vw, 44px); }
+.masthead button { min-height: 44px; }
+.hall .masthead .menu { display: none; }
+.hall-copy {
+  align-self: center;
+  padding-block: clamp(44px, 7svh, 90px);
+  max-width: min(47vw, 750px);
+}
+.hall p, .hall h1, .hall h2 { margin: 0; }
+.hall h1 {
+  font: 500 clamp(2.94rem, min(5.45vw, 9.7svh), 6rem)/1.045 var(--display);
+  letter-spacing: -.032em;
+  text-wrap: balance;
+  text-indent: -.41em;
+  max-width: 9.3em;
+}
+.hall .byline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: clamp(22px, 3.8svh, 42px);
+  font-size: clamp(.9rem, 1.15vw, 1.08rem);
+}
+#examiner { font-weight: 600; }
+#role { color: #cecac4; }
+#role::before { content: "/"; margin-right: 12px; color: #8d8a82; }
+.hall .hall-lede {
+  margin-top: clamp(34px, 6svh, 72px);
+  max-width: 25.7em;
+  font-size: clamp(1rem, 1.24vw, 1.18rem);
+  line-height: 1.6;
+  color: #dedbd5;
+  text-wrap: pretty;
+}
+.hall-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 25px; margin-top: 26px; }
+.hall .hall-actions .start {
+  padding: 0 26px;
+  gap: 13px;
+  min-height: 54px;
+  background: var(--gold);
+  color: #181610;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.hall .hall-actions .start:hover:enabled { color: #100e09; background: #f1d5a5; }
+.hall #liveButton:not([hidden]) + #mockButton {
+  background: transparent;
+  padding-inline: 0;
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.hall #liveButton:not([hidden]) + #mockButton:hover { color: var(--gold); }
+.hall #availability { margin-top: 14px; font-size: .83rem; color: var(--muted); }
+.hall p.hall-notice { margin-top: 20px; }
+.hall-footer, .samples { display: flex; align-items: center; gap: clamp(22px, 3vw, 56px); }
+.hall-footer {
+  justify-content: space-between;
+  padding-block: clamp(22px, 3.6svh, 48px);
+  border-top: 1px solid rgb(245 231 204 / .25);
+}
+.hall .hall-footer button { min-height: 44px; font-size: .95rem; }
+.samples span { color: var(--muted); font-size: .92rem; }
+.samples button { position: relative; }
+.samples button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 2px;
+  height: 2px;
+  background: var(--gold);
+}
+.sound { gap: 10px; }
+.hall .hall-footer .sound { font-size: .875rem; }
+.hall dialog small { color: var(--gold); font-size: .95rem; }
+#candidateGuide h3 { margin: 22px 0 0; font-size: 1rem; color: var(--gold); }
+.hall #candidateGuide h3 + p { margin-top: 4px; }
+/* Detaliile și alegerea modului de lucru */
+.hall dialog {
+  background: var(--ink-raised);
+  color: var(--text);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  max-width: min(35rem, 94vw);
+  width: 100%;
+  max-height: 90svh;
+  padding: clamp(24px, 4vw, 46px);
+  overscroll-behavior: contain;
+}
+.hall dialog::backdrop { background: rgb(5 4 3 / .72); backdrop-filter: blur(7px); }
+.hall dialog .close { position: absolute; right: 7px; top: 7px; width: 44px; height: 44px; }
+.hall h2 {
+  font: 500 clamp(2rem, 3.1vw, 2.8rem)/1.05 var(--display);
+  letter-spacing: -.03em;
+  margin-right: 20px;
+}
+.hall dialog p { margin-top: 20px; color: #d7d2ca; line-height: 1.6; }
+.hall dialog .fineprint { color: var(--muted); }
+.hall dialog :is(dl, blockquote, .portrait) { margin: 20px 0 0; }
+.hall dialog blockquote, .passage {
+  border-left: 1px solid var(--gold);
+  padding-left: 20px;
+  font: 500 1.4rem/1.25 var(--display);
+  color: var(--gold);
+}
+.hall dialog small + h2 { margin-top: 10px; }
+.hall dialog .forward { margin-top: 30px; gap: 12px; min-height: 44px; }
+.hall dialog h2:focus { outline: none; }
+.hall dialog:has(#panel:not([hidden])) { padding-block: 30px; }
+.hall dialog { scrollbar-color: #887557 transparent; scrollbar-width: thin; }
+.portrait { width: 100%; height: auto; aspect-ratio: 2.35; object-fit: cover; object-position: center 70%; }
+.hall dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); font-size: .92rem; }
+.hall dd { margin: 0; text-align: right; color: var(--gold); }
+.hall #queueTitle { margin: 24px 0; }
+.hall .ticket { margin: 18px 0; }
+.ticket strong { margin-inline: 8px; font: 500 2rem var(--display); color: var(--gold); }
+.ticket span { display: block; color: var(--muted); }
+.hall:has(#waitingTicket:not([hidden])) :is(nav, .hall-footer, .menu, .skip) { visibility: hidden; }
+.passage { margin: 0 0 20px; padding: 0 0 0 16px; font-size: 1.32rem; }
+.app .btn-primary { background: var(--gold); border-color: var(--gold); }
+.app .btn-primary:hover { background: #f1d5a5; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+  .hall dialog[open] { animation: arrive .2s ease-out; }
+  .doorway { transition: transform .75s ease-in; transform-origin: 73% 44%; }
+  .hall.called .doorway { transform: scale(1.09); }
+  .hall.called { transition: opacity .65s ease-in; opacity: 0; }
+}
+.hall.called { pointer-events: none; }
+
+
+@media (max-width: 1100px) {
+  .hall { --edge: 4.5vw; }
+  .hall-copy { max-width: 49vw; }
+  .hall .hall-actions .start { padding-inline: 18px; min-height: 50px; font-size: .94rem; }
+  .product-name { max-width: 10rem; line-height: 1.3; }
+  .hall::before {
+    background: linear-gradient(180deg, #090c0ee8, #090c0eb8 8%, transparent 24%, transparent 63%, #0d0f10 100%),
+                linear-gradient(90deg, #0b0e10e0, #0b0e10a0 42%, transparent 73%);
+  }
+}
+@media (max-width: 930px) {
+  .masthead { min-height: 74px; }
+  .product-name { max-width: none; }
+  .hall .masthead .menu { display: inline-flex; width: 44px; margin-right: -10px; }
+  .menu .icon { width: 27px; }
+  .masthead nav {
+    position: absolute; top: 100%; inset-inline: 0;
+    background: var(--ink-raised);
+    padding: 14px 22px;
+    flex-direction: column;
+    gap: 4px;
+    align-items: stretch;
+    border: 1px solid var(--rule-strong);
+  }
+  .masthead:not(:has(.menu[aria-expanded=true])) nav { display: none; }
+  .hall-copy { max-width: 52vw; }
+  .hall .hall-lede { max-width: 21em; }
+  .doorway { object-position: 66% 30%; }
+  .hall h1 { font-size: 5.85vw; }
+  .hall .hall-footer button { font-size: .89rem; }
+  .sound span:last-child { display: none; }
+  .sound { width: 44px; }
+}
+@media (max-width: 740px), (max-aspect-ratio: 3/4) {
+  .hall { --edge: 6vw; --crop: clamp(325px, 53svh, 550px); }
+  .wordmark { font-size: 1.55rem; }
+  .identity { gap: 14px; }
+  .product-name { font-size: .79rem; padding-left: 14px; }
+  .doorway { height: var(--crop); object-position: 92% 23%; }
+  .hall::before {
+    height: calc(var(--crop) + 2px);
+    background: linear-gradient(180deg, #090b0ef0, #090b0e6b 18%, #090b0e08 39%, #0d0f10d4 72%, #0d0f10 99%);
+  }
+  .hall-copy { max-width: none; align-self: center; padding: calc(var(--crop) * .65 - 74px) 0 32px; }
+  .hall h1 { font-size: clamp(1.95rem, 10.15vw, 4rem); }
+  .hall .byline { margin-top: 20px; font-size: .85rem; gap: 4px 8px; }
+  #role::before { margin-right: 8px; }
+  .hall .hall-lede { max-width: 30rem; font-size: .98rem; line-height: 1.5; margin-top: 28px; }
+  .hall-actions { margin-top: 20px; }
+  .hall #availability { font-size: .81rem; }
+  .hall-footer { position: relative; padding-block: 15px 20px; }
+  .hall-footer .sound { position: absolute; top: 5px; right: -8px; }
+  .samples { flex-wrap: wrap; gap: 6px 24px; }
+  .samples span { flex-basis: 100%; font-size: .85rem; }
+  .hall dl > div { font-size: .84rem; }
+  .hall dialog .close { top: 2px; right: 2px; }
+  .hall dialog h2 { margin-right: 24px; }
+}
+@media (max-width: 500px) {
+  .hall .start { width: 100%; }
+  .hall-actions { gap: 0; }
+  .samples { width: 100%; justify-content: space-between; gap: 6px; }
+}
+@media (max-width: 390px) {
+  .product-name { max-width: 9.5rem; }
+  .identity { gap: 11px; }
+}

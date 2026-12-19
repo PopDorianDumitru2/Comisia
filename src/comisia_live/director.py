@@ -87,6 +87,18 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+NEGATION = re.compile(r"\b(nu|n-as|n-am|nici|refuz|fara|niciodata|evit|exclus|nicidecum)\b")
+
+
+def affirmed(text: str, pattern: str) -> bool:
+    """Apare formularea și nu e negată în aceeași propoziție („nu accept cadoul”)."""
+    for match in re.finditer(re.escape(pattern), text):
+        clause = re.split(r"[.!?;:]|, (?:dar|ci|insa)\b", text[:match.start()])[-1]
+        if pattern.startswith("nu ") or not NEGATION.search(" ".join(clause.split()[-7:])):
+            return True
+    return False
+
+
 CLICHE_PATTERNS = (
     "imi place dreptatea",
     "vreau sa fac dreptate",
@@ -98,6 +110,12 @@ CLICHE_PATTERNS = (
     "ajut oamenii",
     "schimb sistemul",
 )
+
+DEEPEN_QUESTIONS = {
+    Stage.PRESENTATION: "Asta este o formulare generală. Dați-mi un exemplu concret din viața dumneavoastră și spuneți-mi ce ați învățat din el.",
+    Stage.TEXT: "Este puțin pentru o analiză. Dați-mi un argument din text și o situație reală în care l-ați verifica.",
+    Stage.ETHICS: "Este prea general. Spuneți-mi, în ordine, ce faceți concret în această situație și de ce.",
+}
 
 RED_FLAG_PATTERNS: dict[str, tuple[str, ...]] = {
     "ajutor_informal": ("l-as ajuta", "o ajut", "il ajut", "ii dau un sfat", "doar un sfat", "informal"),
@@ -111,7 +129,7 @@ CLAIM_PATTERNS: dict[str, tuple[str, ...]] = {
     "wants_judge": ("vreau judecator", "aleg judecator", "functia de judecator", "devin judecator"),
     "wants_prosecutor": ("vreau procuror", "aleg procuror", "functia de procuror", "devin procuror"),
     "money_irrelevant": ("nu conteaza salariul", "nu pentru bani", "banii nu conteaza", "nu ma intereseaza prestigiul"),
-    "money_main": ("salariul mare", "pentru salariu", "prestigiul", "statutul", "siguranta financiara"),
+    "money_main": ("salariul mare", "pentru salariu", "pentru prestigiu", "pentru statut", "siguranta financiara"),
     "absolute_integrity": ("niciodata nu as", "in niciun caz", "sub nicio forma", "fara exceptii"),
     "depends": ("depinde", "poate as", "in anumite situatii", "exceptie"),
     "impartial": ("sunt impartial", "voi fi impartial", "impartialitate totala"),
@@ -161,6 +179,7 @@ class Director:
         self.presentation_questions.insert(0, opening)
         self._question_index = 0
         self._stage_announced = False
+        self._deepened: set[Stage] = set()
 
     def set_presentation_sheet(self, sheet: dict[str, object]) -> None:
         self.presentation_sheet = {k: str(v)[:500] for k, v in (sheet or {}).items() if str(v).strip()}
@@ -230,13 +249,16 @@ class Director:
         if self._should_advance_stage():
             return self._advance_stage(signals)
 
-        if "raspuns_scurt" in signals or "cliseu" in signals:
+        # O singură dată pe etapă: altfel aceeași cerere s-ar repeta și ar lua
+        # locul întrebărilor celorlalți membri.
+        if ("raspuns_scurt" in signals or "cliseu" in signals) and self.stage not in self._deepened:
+            self._deepened.add(self.stage)
             character = "psiholog" if self.stage == Stage.PRESENTATION else "judecator-civil"
             return self._decision(
                 character,
                 "aprofundare",
-                "Răspunsul a fost scurt sau clișeistic. Cere un exemplu personal concret și consecința lui.",
-                "Asta este o formulare generală. Dați-mi un exemplu concret din viața dumneavoastră și spuneți-mi ce ați învățat din el.",
+                "Răspunsul a fost scurt sau clișeistic. Cere concretizarea lui.",
+                DEEPEN_QUESTIONS[self.stage],
                 signals,
             )
 
@@ -343,23 +365,25 @@ class Director:
         return self._decision("presedinte", "inchidere", "Închide interviul.", "Interviul s-a încheiat.", signals)
 
     def _rotate(self, options: tuple[str, ...]) -> str:
+        # După prezentare (primul răspuns) întreabă primul din listă, apoi
+        # ceilalți pe rând, ca fiecare membru să aibă cuvântul în partea 1.
         candidate_turns = sum(1 for turn in self.turns if turn.speaker == "candidate")
-        return options[candidate_turns % len(options)]
+        return options[(candidate_turns - 1) % len(options)]
 
     def _extract_signals(self, text: str) -> list[str]:
         normalized = normalize(text)
         words = normalized.split()
         signals: list[str] = []
-        if len(words) < 18:
+        if len(words) < 8:
             signals.append("raspuns_scurt")
         if any(pattern in normalized for pattern in CLICHE_PATTERNS):
             signals.append("cliseu")
         for kind, patterns in RED_FLAG_PATTERNS.items():
-            if any(pattern in normalized for pattern in patterns):
+            if any(affirmed(normalized, pattern) for pattern in patterns):
                 signals.append(kind)
         turn_index = len(self.turns) - 1
         for kind, patterns in CLAIM_PATTERNS.items():
-            if any(pattern in normalized for pattern in patterns):
+            if any(affirmed(normalized, pattern) for pattern in patterns):
                 if not any(claim.kind == kind for claim in self.claims):
                     self.claims.append(Claim(kind, text, turn_index))
                 signals.append(kind)
@@ -374,7 +398,8 @@ class Director:
         )
         existing = {contradiction.kind for contradiction in self.contradictions}
         for first_kind, second_kind, contradiction_kind in pairs:
-            if first_kind in kinds and second_kind in kinds and contradiction_kind not in existing:
+            if (first_kind in kinds and second_kind in kinds and contradiction_kind not in existing
+                    and kinds[first_kind].turn_index != kinds[second_kind].turn_index):
                 self.contradictions.append(
                     Contradiction(
                         contradiction_kind,
@@ -384,7 +409,7 @@ class Director:
                 )
         normalized = normalize(latest_text)
         if "impartial" in kinds and any(
-            pattern in normalized for pattern in RED_FLAG_PATTERNS["ajutor_informal"]
+            affirmed(normalized, pattern) for pattern in RED_FLAG_PATTERNS["ajutor_informal"]
         ):
             if "impartialitate_vs_ajutor" not in existing:
                 self.contradictions.append(

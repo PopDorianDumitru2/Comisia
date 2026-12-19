@@ -3,71 +3,217 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Comisia Live — simulator interviu INM</title>
+  <meta name="theme-color" content="#0d0f10" />
+  <title>Comisia · simularea probei de interviu INM</title>
+  <meta name="description" content="Exersați interviul de admitere la INM cu o comisie virtuală de cinci membri și primiți o fișă de evaluare orientativă." />
+  <link rel="icon" href="assets/icons/bank.svg" />
+  <link rel="preload" as="image" href="assets/prag.webp" />
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-condensed-latin-500-normal.woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="landing.css" />
 </head>
-<body>
-  <main class="shell">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">Simulator de antrenament · INM</p>
-        <h1>Comisia</h1>
+<body class="app" data-phase="hall" data-session="idle">
+  <header class="bar" role="banner">
+    <p class="wordmark" translate="no">Comisia</p>
+
+    <ol class="parts" id="stageLabel" aria-label="Structura probei">
+      <li data-stage="prezentare"><span>1</span> Prezentare și motivație</li>
+      <li data-stage="text"><span>2</span> Text la prima vedere</li>
+      <li data-stage="etica"><span>3</span> Speță de etică</li>
+    </ol>
+
+    <div class="bar-end">
+      <p class="status" id="status" role="status">Se încarcă…</p>
+      <p class="clock" id="sessionClock" hidden><span class="visually-hidden">Timp scurs: </span><time>00:00</time></p>
+    </div>
+  </header>
+
+  <main class="hall" id="waitingHall" aria-labelledby="waitingTitle">
+    <img class="doorway" width="1672" height="941" src="assets/prag.webp" alt="" fetchpriority="high" />
+    <a class="skip" href="#intro">Mergeți la simulare</a>
+    <header class="masthead">
+      <div class="identity">
+        <div class="wordmark" translate="no">Comisia</div>
+        <span class="product-name">Simulator de interviu INM</span>
       </div>
-      <div class="status" id="status">Mod mock pregătit</div>
+      <nav id="navigation" aria-label="Despre interviu">
+        <button data-panel="motivation">Etapele probei</button>
+        <button data-panel="panel">Membrii comisiei</button>
+        <button data-panel="criteria">Evaluare</button>
+        <button data-panel="candidateGuide">Ghidul candidatului</button>
+      </nav>
+      <button class="menu" aria-label="Meniu" aria-expanded="false" aria-controls="navigation"><span aria-hidden="true" class="icon"></span></button>
     </header>
 
-    <!-- Sala de așteptare: fotografie generică de instituție juridică
-         românească (nu interiorul real INM), legendă dedesubt. -->
-    <section class="waiting-hall" id="waitingHall" aria-label="Sala de așteptare">
-      <div class="waiting-scene" aria-hidden="true"><img src="public/assets/sala-asteptare.webp" alt="" /></div>
-      <div class="waiting-overlay">
-        <p class="waiting-eyebrow">Institutul Național al Magistraturii · proba interviului (simulare)</p>
-        <h2 id="waitingTitle">Sala de așteptare</h2>
-        <p id="waitingText">Așteptați să fiți chemat. Comisia vă va invita în sală când vă vine rândul.</p>
-        <div class="waiting-ticket" id="waitingTicket" hidden>
-          <span>Locul în coadă</span><strong id="queuePosition">—</strong>
-          <span id="queueWait"></span>
+    <div class="hall-copy">
+      <div id="intro" tabindex="-1">
+        <div class="prompt" aria-live="polite" aria-atomic="true">
+          <h1 id="waitingTitle">„De ce doriți să deveniți magistrat?”</h1>
+          <p class="byline"><span id="examiner"></span><span id="role"></span></p>
         </div>
-        <p class="waiting-note">Scenă generică de antrenament, nu interiorul real al instituției. Pregătirea scrisă a textului (30 de minute) are loc aici, în sala de așteptare, fără a ocupa locul de sesiune; coada e doar pentru intrarea în sală. Țineți actul de identitate și fișa de prezentare la îndemână.</p>
-      </div>
-    </section>
-
-    <section class="room" aria-label="Sala comisiei">
-      <div class="scene">
-        <img class="scene-photo" src="assets/comisia-5.webp"
-             alt="Cei cinci membri ai comisiei, așezați într-o linie la masa lungă, văzuți din scaunul candidatului" />
-        <div class="members" id="members"></div>
-      </div>
-      <div class="candidate-note">
-        <span id="stageLabel">Etapa: prezentare</span>
-        <strong id="activeLabel">Elena Vasilescu · Președinta comisiei</strong>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="controls">
-        <button id="mockButton" type="button" class="primary">Pornește demo mock</button>
-        <button id="liveButton" type="button">Conectează live</button>
-        <button id="muteButton" type="button" disabled>Microfon: pornit</button>
-        <button id="endButton" type="button" disabled>Încheie</button>
+        <p class="hall-lede" id="format">Exersați interviul de admitere la INM cu o comisie virtuală de cinci membri.</p>
+        <div class="hall-actions">
+          <button class="start" id="liveButton" hidden aria-describedby="availability"><span aria-hidden="true" class="icon mic"></span>Intrați cu microfonul</button>
+          <button class="start" id="mockButton" aria-describedby="format availability"><span aria-hidden="true" class="icon pen"></span>Exersați în scris</button>
+        </div>
+        <p id="availability" role="status">Se verifică disponibilitatea interviului vocal…</p>
       </div>
 
-      <div class="transcript" id="transcript" aria-live="polite"></div>
-
-      <form id="mockForm" class="mock-form">
-        <label for="answer">Răspunsul candidatului, doar pentru demo mock</label>
-        <textarea id="answer" rows="4" placeholder="Scrie răspunsul aici. În live vorbești direct în microfon."></textarea>
-        <button type="submit">Trimite răspunsul</button>
+      <!-- Sosirea: fișa de prezentare, depusă înainte de bilet. -->
+      <form id="stepSheet" hidden>
+        <h2 tabindex="-1" id="sheetTitle">Fișa de prezentare</h2>
+        <p class="hall-lede">Comisia o primește la intrarea în sală și vă poate întreba din ea. Completați doar ce doriți.</p>
+        <div class="sheet-fields" id="sheetFields"></div>
+        <div class="hall-actions">
+          <button class="start" type="submit">Depuneți fișa și extrageți biletul</button>
+          <button class="btn btn-quiet" type="button" id="sheetBack">Înapoi</button>
+        </div>
       </form>
+      <div id="waitingTicket" hidden>
+        <h2 tabindex="-1" id="queueTitle">Sala de așteptare</h2>
+        <p class="hall-lede" id="queueMessage" role="status"></p>
+        <p class="ticket" aria-live="polite">Locul în coadă <strong id="queuePosition"></strong> <span id="queueWait"></span></p>
+        <button class="btn" id="leaveQueueButton" type="button" hidden>Renunțați la coadă</button>
+      </div>
+      <p class="hall-notice" id="hallNotice" role="alert" hidden></p>
+    </div>
 
-      <section id="report" class="report" hidden></section>
+    <!-- Biletul cu textul la prima vedere și pregătirea scrisă (30 de minute). -->
+    <div class="prep" id="stepPrep" hidden>
+      <article class="slip" aria-labelledby="slipTitle">
+        <p class="slip-kind" id="slipKind"></p>
+        <h2 class="slip-title" id="slipTitle" tabindex="-1"></h2>
+        <blockquote class="slip-text" id="slipText"></blockquote>
+        <p class="slip-task">Analizați textul: teza, argumentele, un contraargument, legătura cu realitatea socială și concluzia. Veți susține analiza oral, iar comisia primește copiile analizei scrise.</p>
+      </article>
+      <div class="prep-notes">
+        <div class="prep-head">
+          <label for="prepNotes">Analiza scrisă</label>
+          <span class="prep-clock" id="prepClock" role="timer" aria-live="off">30:00</span>
+        </div>
+        <textarea id="prepNotes" rows="14"></textarea>
+        <div class="hall-actions">
+          <button class="start" type="button" id="prepDone">Am terminat pregătirea</button>
+          <button class="btn btn-quiet" type="button" id="prepWritten" hidden>Continuați în scris</button>
+        </div>
+        <p class="hall-notice" id="prepNotice" role="alert" hidden></p>
+      </div>
+    </div>
 
-      <p class="fineprint">
-        Personaje fictive. Întrebări de antrenament construite pe structura și criteriile publice ale interviului,
-        nu subiecte reale. Evaluarea nu este diagnostic psihologic și nu garantează admiterea.
-      </p>
-    </section>
+    <footer class="hall-footer">
+      <div class="samples" role="group" aria-label="Exemple de întrebări">
+        <span>Întrebări de probă</span>
+        <button data-example="motivation" aria-pressed="true">Motivație</button>
+        <button data-example="reading" aria-pressed="false">Analiză de text</button>
+        <button data-example="ethics" aria-pressed="false">Etică</button>
+      </div>
+      <button class="sound" id="ambience" aria-label="Ticăitul ceasului" aria-pressed="false">
+        <span aria-hidden="true" class="icon"></span><span>Ticăitul ceasului</span>
+      </button>
+    </footer>
+
+    <dialog id="guide">
+      <form method="dialog"><button class="close" aria-label="Închideți"><span aria-hidden="true" class="icon"></span></button></form>
+      <section id="panel" hidden>
+        <h2>Membrii comisiei</h2>
+        <p>Cinci personaje fictive vă ascultă răspunsurile. Președinta conduce interviul.</p>
+        <img class="portrait" width="2048" height="1152" src="assets/comisia-5.webp" alt="Comisia virtuală la masa de interviu" loading="lazy" />
+        <dl id="roster"></dl>
+      </section>
+      <section id="criteria" hidden>
+        <h2>Criterii de evaluare</h2>
+        <p>Fișa de la final arată cum se distribuie cele 100 de puncte între cele trei criterii.</p>
+        <dl>
+          <div><dt>Motivație</dt><dd>20 de puncte</dd></div>
+          <div><dt>Aptitudini specifice</dt><dd>40 de puncte</dd></div>
+          <div><dt>Etică profesională</dt><dd>40 de puncte</dd></div>
+        </dl>
+        <p>Revedeți răspunsurile în stenogramă și identificați ce merită exersat. Punctajul este orientativ și nu garantează admiterea.</p>
+      </section>
+      <section id="candidateGuide" hidden>
+        <h2>Ghidul candidatului</h2>
+        <p>Simularea urmează cele trei etape ale interviului de admitere la Institutul Național al Magistraturii, cu pregătirea scrisă dinaintea lor.</p>
+        <h3>Înainte de interviu</h3>
+        <p>Alegeți un loc liniștit. Completați fișa de prezentare, apoi extrageți un bilet cu un text la prima vedere. Aveți 30 de minute pentru analiza scrisă și puteți intra mai devreme.</p>
+        <h3>În sală</h3>
+        <p>Răspundeți cu voce tare sau în scris; aveți timp de gândire. Comisia pune mai multe sau mai puține întrebări, după cum merge discuția. Doar interviul vocal necesită microfon. Dacă sala este ocupată, puteți aștepta sau puteți începe imediat exercițiul scris.</p>
+        <h3>La final</h3>
+        <p>Comisia deliberează cam două minute, apoi primiți fișa de evaluare. Dacă apăsați „Încheiați interviul” mai devreme, se iau în calcul doar răspunsurile date.</p>
+        <p class="fineprint">Simulare independentă de INM. Personaje fictive, sală generică. Întrebările sunt de antrenament, construite pe structura și criteriile publice ale probei, nu subiecte reale. Evaluarea nu este diagnostic psihologic și nu garantează admiterea.</p>
+      </section>
+      <section id="motivation" hidden>
+        <small>Etapa 1</small><h2>Prezentare și motivație</h2>
+        <p>Prezentați o experiență personală sau profesională care v-a influențat alegerea carierei. Comisia vă poate cere să vă explicați motivele.</p>
+        <blockquote>„De ce doriți să deveniți magistrat?”</blockquote>
+        <button class="forward" data-panel="reading">Text la prima vedere <span aria-hidden="true" class="icon arrow"></span></button>
+      </section>
+      <section id="reading" hidden>
+        <small>Etapa 2</small><h2>Text la prima vedere</h2>
+        <p>Identificați teza textului. Explicați argumentele autorului și arătați unde poate fi contestată concluzia.</p>
+        <blockquote>„Cum ați contesta teza autorului?”</blockquote>
+        <button class="forward" data-panel="ethics">Speță de etică <span aria-hidden="true" class="icon arrow"></span></button>
+      </section>
+      <section id="ethics" hidden>
+        <small>Etapa 3</small><h2>Speță de etică</h2>
+        <p>O rudă vă cere un sfat despre un dosar aflat pe rolul instanței dumneavoastră. Explicați cum ați proceda și ce ar putea pune la îndoială imparțialitatea dumneavoastră.</p>
+        <blockquote>„Cum vă păstrați imparțialitatea?”</blockquote>
+        <button class="forward" data-panel="criteria">Criterii de evaluare <span aria-hidden="true" class="icon arrow"></span></button>
+      </section>
+    </dialog>
   </main>
+  <main class="room" id="room" aria-label="Sala comisiei">
+    <div class="scene">
+      <img class="scene-photo" width="2048" height="1152" src="assets/comisia-5.webp"
+           alt="Cei cinci membri ai comisiei, la masa lungă, văzuți din scaunul candidatului" />
+      <div class="bench" id="members" aria-hidden="true"></div>
+      <img class="scene-hall" src="assets/sala-asteptare.webp" alt="" loading="lazy" />
+    </div>
+
+    <div class="floor">
+      <section class="question" aria-labelledby="activeLabel">
+        <div class="speaker">
+          <p id="activeLabel" tabindex="-1"></p>
+          <span id="questionNumber" hidden></span>
+        </div>
+        <blockquote class="passage" id="passage" hidden></blockquote>
+        <p class="question-text" id="currentQuestion"></p>
+      </section>
+
+      <section class="desk" aria-label="Răspunsul dumneavoastră">
+        <form id="mockForm" class="answer" hidden>
+          <label for="answer">Răspunsul dumneavoastră</label>
+          <textarea name="answer" autocomplete="off" required id="answer" rows="5"></textarea>
+          <div class="answer-actions">
+            <button class="btn btn-primary" type="submit">Trimiteți răspunsul</button>
+            <span class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+          </div>
+        </form>
+
+        <p class="desk-hint" id="deskHint" hidden></p>
+        <p class="visually-hidden" id="announce" aria-live="polite"></p>
+        <p class="visually-hidden" id="deskAlert" role="alert"></p>
+
+        <div class="desk-controls">
+          <button class="btn btn-quiet" id="captionButton" type="button" aria-expanded="false" aria-controls="currentQuestion" hidden>Arătați textul întrebării</button>
+          <button class="btn btn-mic" id="muteButton" type="button" hidden>Microfon deschis</button>
+          <button class="btn btn-primary" id="returnButton" type="button" hidden>Reluați simularea</button>
+          <button class="btn" id="retryReport" type="button" hidden>Încercați din nou fișa</button>
+          <button class="btn btn-quiet" id="skipButton" type="button" hidden>Nu mai așteptați</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="minutes">
+      <details class="stenogram" id="stenogram">
+        <summary>Stenogramă <span id="stenogramCount"></span></summary>
+        <div class="transcript" id="transcript"></div>
+      </details>
+      <button class="btn btn-quiet" id="endButton" type="button" hidden>Încheiați interviul</button>
+    </div>
+  </main>
+
+  <section id="report" class="report" aria-labelledby="reportTitle" hidden></section>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>

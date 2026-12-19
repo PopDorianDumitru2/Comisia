@@ -25,6 +25,11 @@ Obligatorii pentru live:
 Opționale: `COMISIA_MAX_CONCURRENT_SESSIONS=1` (implicit),
 `COMISIA_TEXT_PREP_SECONDS=1800` (implicit, timpul oficial).
 
+Pentru portretul cu privirea înainte al Marei, setează pe platformă
+`COMISIA_ANAM_AVATAR_JUDECATOR_CIVIL` la ID-ul avatarului **Mara Ionescu - privire directa**.
+Valoarea folosită la test se află în `.env` local. Imaginea Docker include
+măștile de aliniere pentru acest avatar.
+
 Portul și hostul sunt rezolvate automat: platforma dă `PORT`, imaginea
 ascultă pe `0.0.0.0`. `/api/health` răspunde fără parolă, pentru healthcheck.
 
