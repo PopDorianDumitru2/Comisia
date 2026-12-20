@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from .characters import CHARACTERS
+from .firebase_project import DEFAULT_FIREBASE_CONFIG
 
 
 def _clamped_int(value: str | None, default: int, low: int, high: int) -> int:
@@ -34,6 +37,19 @@ def _bool(value: str | None, default: bool = False) -> bool:
     if value is None:
         return default
     return value.strip().lower() in {"1", "true", "yes", "da", "on"}
+
+
+def _firebase_config(value: str) -> dict[str, str]:
+    if not value.strip():
+        return dict(DEFAULT_FIREBASE_CONFIG)
+    try:
+        config = json.loads(value)
+    except ValueError as error:
+        raise ValueError("COMISIA_FIREBASE_CONFIG trebuie să fie configurația JSON a aplicației web Firebase.") from error
+    keys = ("apiKey", "authDomain", "projectId", "appId")
+    if not isinstance(config, dict) or not all(isinstance(config.get(key), str) and config[key].strip() for key in keys):
+        raise ValueError("COMISIA_FIREBASE_CONFIG trebuie să conțină apiKey, authDomain, projectId și appId.")
+    return {key: config[key].strip() for key in keys}
 
 
 @dataclass(frozen=True)
@@ -83,6 +99,24 @@ class Settings:
     # Furnizorul fețelor live pe calea browser + agenți ElevenLabs:
     # "anam" (implicit) sau "simli" (fețe din SIMLI_FACE_<MEMBRU>).
     face_provider: str = "anam"
+    # Cheia și modelul cu care se notează interviul la deliberare (OpenRouter);
+    # fără cheie, raportul rămâne o estimare după cuvinte-cheie.
+    openrouter_api_key: str = ""
+    text_model: str = "meta/muse-ember-1.1"
+    # Plata simulărilor (billing.py). Fără cheie Stripe, totul e liber.
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    public_url: str = ""
+    data_dir: Path = Path(__file__).resolve().parents[2] / ".comisia-data"
+    trials_per_day: int = 40
+    # Registrul în Firestore (proiectul Google); gol = fișier SQLite în data_dir.
+    firestore_project: str = ""
+    # Câte proxy-uri stau între vizitator și server (platforma = 1); 0 = niciunul.
+    proxy_hops: int = 0
+    # Cine operează site-ul, pentru subsol și paginile legale.
+    legal_name: str = "Memento Media"
+    legal_details: str = ""
+    firebase_config: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -142,7 +176,7 @@ class Settings:
                 os.getenv("COMISIA_MAX_CONCURRENT_SESSIONS"), 1, 1, 100
             ),
             session_heartbeat_timeout_seconds=_clamped_int(
-                os.getenv("COMISIA_SESSION_HEARTBEAT_TIMEOUT_SECONDS"), 45, 10, 600
+                os.getenv("COMISIA_SESSION_HEARTBEAT_TIMEOUT_SECONDS"), 120, 10, 600
             ),
             expected_session_seconds=_clamped_int(
                 os.getenv("COMISIA_EXPECTED_SESSION_SECONDS"), 900, 60, 3600
@@ -168,7 +202,23 @@ class Settings:
             anam_avatars={c.id: (os.getenv(c.anam_env) or c.anam_avatar_default) for c in CHARACTERS},
             eleven_agents={c.id: (os.getenv(c.agent_env) or c.agent_default) for c in CHARACTERS},
             face_provider=_face_provider(os.getenv("COMISIA_FACE_PROVIDER")),
+            openrouter_api_key=os.getenv("OPENROUTER_API_KEY", "").strip(),
+            text_model=os.getenv("COMISIA_TEXT_MODEL", "").strip() or "meta/muse-ember-1.1",
+            stripe_secret_key=os.getenv("STRIPE_SECRET_KEY", "").strip(),
+            stripe_webhook_secret=os.getenv("STRIPE_WEBHOOK_SECRET", "").strip(),
+            public_url=os.getenv("COMISIA_PUBLIC_URL", "").strip().rstrip("/"),
+            data_dir=Path(os.getenv("COMISIA_DATA_DIR", "").strip() or cls.data_dir),
+            trials_per_day=_clamped_int(os.getenv("COMISIA_TRIALS_PER_DAY"), 40, 0, 100000),
+            firestore_project=os.getenv("COMISIA_FIRESTORE_PROJECT", "").strip(),
+            proxy_hops=_clamped_int(os.getenv("COMISIA_PROXY_HOPS"), 0, 0, 5),
+            legal_name=" ".join(os.getenv("COMISIA_LEGAL_NAME", "").split()) or "Memento Media",
+            legal_details=" ".join(os.getenv("COMISIA_LEGAL_DETAILS", "").split()),
+            firebase_config=_firebase_config(os.getenv("COMISIA_FIREBASE_CONFIG", "")),
         )
+
+    @property
+    def billing(self) -> bool:
+        return bool(self.stripe_secret_key) and not self.mock
 
     def missing_live(self) -> list[str]:
         missing: list[str] = []

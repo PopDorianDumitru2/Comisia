@@ -246,7 +246,7 @@ def unseen_text_context(
         "intrarea în sală, susținută oral în fața comisiei).",
         f"Textul extras ({text_case.get('kind')}, teme: {themes}): „{text_case.get('text')}”",
     ]
-    analysis = (written_analysis or "").strip()[:4000]
+    analysis = (written_analysis or "").strip()[:8000]
     if entered and analysis:
         lines.append(
             "ANALIZA SCRISĂ A CANDIDATULUI (copii predate comisiei la intrarea "
@@ -396,7 +396,7 @@ def formal_opening(candidate_name: str = "") -> str:
     name = f", {candidate_name.strip()}" if candidate_name.strip() else ""
     return (
         f"Bună ziua{name}. Luați loc. Sunt Elena Vasilescu, președinta comisiei. "
-        "Vă informăm că interviul este înregistrat audio-video, înregistrare obligatorie conform legii. "
+        "La proba reală, interviul este înregistrat audio-video, înregistrare obligatorie conform legii. "
         "Proba are trei părți: prezentarea dumneavoastră, susținerea orală a analizei "
         "textului la prima vedere — pregătită în scris înainte de intrarea în sală, "
         "copiile analizei le-am primit la intrare — și analiza orală a unei spețe de "

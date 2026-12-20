@@ -23,6 +23,29 @@ def test_start_uses_drawn_text_and_opens_with_president():
     assert decision["done"] is False
 
 
+def test_answer_retry_returns_same_decision_without_advancing():
+    store = InterviewStore()
+    interview_id, _ = store.start(seed=1)
+    decision, advanced = store.answer_once(interview_id, LONG, "answer-1")
+    assert advanced
+    again, advanced = store.answer_once(interview_id, LONG, "answer-1")
+    assert again == decision and not advanced
+    assert store.upcoming(interview_id) == decision
+    _, advanced = store.answer_once(interview_id, LONG, "answer-2")
+    assert advanced
+
+
+def test_only_current_member_can_speak_the_director_or_generated_line():
+    store = InterviewStore()
+    interview_id, decision = store.start(seed=2)
+    member = decision["member_id"]
+    assert store.may_speak(interview_id, member, decision["first_line"])
+    assert not store.may_speak(interview_id, member, "O replică arbitrară")
+    store.remember_line(interview_id, member, "[pauză] Vă ascult. „De ce considerați importantă independența?”")
+    assert store.may_speak(interview_id, member, "De ce considerați importantă independența?")
+    assert not store.may_speak(interview_id, "psiholog", "De ce considerați importantă independența?")
+
+
 def test_full_interview_runs_through_three_parts_to_deliberation():
     text = TEXTS[7]
     store = InterviewStore()
@@ -122,4 +145,4 @@ def test_only_the_member_with_the_floor_may_improvise():
     assert store.may_improvise(interview_id, decision["member_id"])
     assert not store.may_improvise(interview_id, other)
     assert not store.may_improvise("nu-exista", "procuror")
-    assert not all(store.may_improvise(interview_id, decision["member_id"]) for _ in range(40))
+    assert not all(store.may_improvise(interview_id, decision["member_id"]) for _ in range(200))

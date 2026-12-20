@@ -88,6 +88,44 @@ def test_acquire_idempotent_per_client():
     assert gate.snapshot()["queued_sessions"] == 1
 
 
+def test_idle_admitted_room_expires_despite_heartbeats():
+    clock = FakeClock()
+    gate = SessionGate(clock=clock, idle_timeout_seconds=120, max_active_seconds=3600)
+    first = gate.acquire("a")
+    second = gate.acquire("b")
+    for _ in range(4):
+        clock.advance(30)
+        gate.heartbeat(first.ticket_id)
+        gate.heartbeat(second.ticket_id)
+    assert gate.status(first.ticket_id).state == "unknown"
+    assert gate.status(second.ticket_id).state == "active"
+    assert gate.owns(second.ticket_id, "b") and not gate.owns(second.ticket_id, "a")
+
+
+def test_reconnecting_interview_has_priority_and_keeps_started_state():
+    clock = FakeClock()
+    gate = SessionGate(clock=clock, heartbeat_timeout_seconds=1000, idle_timeout_seconds=120, max_active_seconds=3600)
+    first = gate.acquire("a")
+    assert gate.mark_started(first.ticket_id)
+    ordinary = gate.acquire("b")
+    reconnect = gate.acquire("c", priority=True)
+    assert reconnect.position == 1 and gate.status(ordinary.ticket_id).position == 2
+    gate.release(first.ticket_id)
+    clock.advance(121)
+    assert gate.heartbeat(reconnect.ticket_id).state == "active"
+
+
+def test_trial_queue_is_bounded_per_network():
+    gate = SessionGate(clock=FakeClock())
+    first = gate.acquire("a", group_id="ip", group_limit=2)
+    second = gate.acquire("b", group_id="ip", group_limit=2)
+    assert gate.acquire("c", group_id="ip", group_limit=2) is None
+    assert gate.acquire("b", group_id="ip", group_limit=2).ticket_id == second.ticket_id
+    assert gate.acquire("paid").state == "queued"
+    gate.release(first.ticket_id)
+    assert gate.acquire("c", group_id="ip", group_limit=2) is not None
+
+
 def test_max_concurrent_two_and_eta():
     clock = FakeClock()
     gate = SessionGate(
@@ -132,7 +170,7 @@ def test_config_defaults_and_clamp(monkeypatch):
         monkeypatch.delenv(key, raising=False)
     settings = Settings.from_env()
     assert settings.max_concurrent_sessions == 1
-    assert settings.session_heartbeat_timeout_seconds == 45
+    assert settings.session_heartbeat_timeout_seconds == 120
     assert settings.expected_session_seconds == 900
     monkeypatch.setenv("COMISIA_MAX_CONCURRENT_SESSIONS", "0")
     assert Settings.from_env().max_concurrent_sessions == 1

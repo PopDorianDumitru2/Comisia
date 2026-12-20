@@ -12,3 +12,11 @@ tests
 anam-live-test.html
 comisia-live-local-ids.json
 .comisia-simli-budget.json
+.comisia-data
+# Pagini și teste de dezvoltare: nu ajung pe site
+frontend/anam-test.*
+frontend/*-test-template.html
+frontend/*.test.mjs
+frontend/package.json
+tools/*
+!tools/give_sessions.py

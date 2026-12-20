@@ -518,7 +518,7 @@ class Director:
         Asta NU e admitere: locul de sesiune îl dă gate-ul, când sala se
         eliberează; sesiunea candidatului din sală nu e întreruptă."""
         parts = [(notes or "").strip(), (ocr_text or "").strip()]
-        self.text_notes = "\n".join(p for p in parts if p)[:4000]
+        self.text_notes = "\n".join(p for p in parts if p)[:8000]
         self.text_prep_done = True
         self.queue_joined = True
         self.prep_overtime_seconds = max(0, int(overtime_seconds))

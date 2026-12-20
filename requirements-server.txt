@@ -1,0 +1,2 @@
+# Dependențele serverului în producție (registrul în Firestore). Local, fără ele, registrul e un fișier SQLite.
+google-cloud-firestore==2.34.3

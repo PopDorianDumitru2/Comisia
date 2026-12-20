@@ -37,6 +37,11 @@ def normalize_transcript(raw: object) -> list[dict[str, str]]:
     return entries
 
 
+def candidate_rows(rows: list[dict]) -> list[dict]:
+    """Răspunsurile candidatului din transcriptul adnotat al raportului."""
+    return [row for row in rows if row.get("candidate_turn")]
+
+
 SPOKEN_STAGES = {Stage.PRESENTATION.value, Stage.TEXT.value, Stage.ETHICS.value}
 
 
@@ -61,7 +66,7 @@ def _merge_fragments(transcript: list[dict[str, str]]) -> list[dict[str, str]]:
 def _grade_staged(transcript: list[dict[str, str]], text_notes: str) -> dict:
     """Interviul condus de director: fiecare replică își știe etapa reală."""
     director = Director(seed=7)
-    director.text_notes = (text_notes or "")[:4000]
+    director.text_notes = (text_notes or "")[:8000]
     annotated: list[dict[str, object]] = []
     candidate_index: dict[int, int] = {}
     stage = Stage.PRESENTATION
@@ -111,7 +116,7 @@ def grade_transcript(raw_transcript: object, text_notes: str = "") -> dict:
     director = Director(seed=7)
     # Replay ca în proba reală: pregătire înainte de intrare, copiile
     # analizei scrise predate comisiei la intrare.
-    director.enter_room(notes=(text_notes or "")[:4000])
+    director.enter_room(notes=(text_notes or "")[:8000])
     annotated: list[dict[str, object]] = []
     candidate_turns = 0
     candidate_index: dict[int, int] = {}  # candidate_turn -> index în transcript
@@ -183,3 +188,20 @@ def grade_conversations(
     fetch_json: FetchJson = default_fetch_json,
 ) -> dict:
     return grade_transcript(fetch_conversation_transcript(settings, conversation_ids, fetch_json))
+
+
+def only_members(report: dict, members: tuple[str, ...]) -> dict:
+    """Raportul probei în doi: numai notele celor care au pus întrebări."""
+    kept = [m for m in report["members"] if m["id"] in members]
+    if not members or not kept or len(kept) == len(report["members"]):
+        return report
+    grade = int(sum(m["grade"] for m in kept) / len(kept) * 100 + 1e-6) / 100
+    passed = report["complete"] and grade >= report["pass_threshold"]
+    label = report["passed_label"]
+    if report["complete"]:
+        label = "Peste pragul de admitere (7)" if passed else "Sub pragul de admitere (7)"
+    return report | {
+        "members": kept, "member_grades": {m["id"]: m["grade"] for m in kept}, "grade": grade, "passed": passed,
+        "passed_label": label, "trial": True,
+        "grade_method": report["grade_method"].replace("celor 5 membri", f"celor {len(kept)} membri"),
+    }

@@ -39,8 +39,8 @@ class ScoreReport:
     covered: dict[str, bool] = field(default_factory=dict)
     pass_threshold: float = 7.0
     disclaimer: str = (
-        "Estimare euristică de antrenament, calculată din transcript pe "
-        "criteriile publice 20/40/40. Nu este rezultatul oficial al "
+        "Estimare automată după cuvinte-cheie, fără evaluatorul AI: poate fi "
+        "departe de valoarea reală a răspunsurilor. Nu este rezultatul oficial al "
         "interviului și nu garantează admiterea."
     )
 

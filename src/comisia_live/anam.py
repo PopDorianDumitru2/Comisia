@@ -89,44 +89,30 @@ def build_session_token_body(
     if variables:
         eleven_settings["dynamicVariables"] = variables
     return {
-        # Tokenul permite reîncercările SDK-ului; îl cerem chiar înainte de start.
-        "maxSessions": 3,
+        # Fiecare token poate porni o singură sesiune.
+        "maxSessions": 1,
         "expiresInSeconds": 300,
         "personaConfig": {
             "avatarId": settings.anam_avatars[member_id],
             "avatarModel": "cara-4",
             "maxSessionLengthSeconds": ANAM_MAX_SESSION_SECONDS,
-            # Calm/serious, low expressivity: Live testing found warm/0.5 on
-            # cara-4.1-express uncanny, and 0.25 still moved the head too
-            # much. No calm/serious preset exists, so customStylePrompt
-            # (head almost completely still) + 0.1 on the steadier cara-4.
+            # Video-ul stă peste fotografia sălii, deci omul trebuie să rămână pe loc:
+            # expresivitate 0 și indicația de a nu se ridica și a nu se apleca.
             "directorNotes": {
                 "customStylePrompt": (
-                    "Calm, serious and composed, like a formal judge in an "
-                    "official interview. Keep the head almost completely "
-                    "still: no nodding, no tilting, no swaying, no turning. "
-                    "Only the lips and eyes move while speaking. Restrained "
-                    "facial expressions, steady gaze at camera, no smiling."
+                    "Stays seated in exactly the same position and at the same "
+                    "distance from the camera as in the first frame. Shoulders, "
+                    "torso, arms and hands do not move. Does not lean in, rise "
+                    "or sit up. Head almost still, calm and serious. Only lips "
+                    "and eyes move."
                 ),
-                "expressivity": 0.1,
+                "expressivity": 0,
             },
         },
+        # Portret: cadrul cuprinde omul până sub marginea mesei.
+        "sessionOptions": {"videoWidth": 768, "videoHeight": 1152},
         "environment": {"elevenLabsAgentSettings": eleven_settings},
     }
-
-
-def agent_signed_url(settings: Settings, member_id: str, fetch_json: FetchJson = default_fetch_json) -> str:
-    """Legătură de unică folosință cu agentul membrului; cheia rămâne pe server."""
-    status, payload = fetch_json(
-        "GET",
-        ELEVENLABS_SIGNED_URL.format(agent_id=settings.eleven_agents[member_id]),
-        {"xi-api-key": settings.elevenlabs_api_key},
-        None,
-    )
-    signed_url = payload.get("signed_url") if isinstance(payload, dict) else None
-    if status != 200 or not signed_url:
-        raise AnamError(502, f"ElevenLabs signed URL a eșuat (HTTP {status})")
-    return str(signed_url)
 
 
 def create_anam_session(

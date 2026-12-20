@@ -18,7 +18,7 @@ MEMBERS = ("psiholog", "judecator-civil", "presedinte", "procuror", "profesor")
 def spoken_opening(name: str) -> str:
     greeting = f"Bună ziua, {name.strip()}." if name.strip() else "Bună ziua."
     return (
-        f"{greeting} Luați loc, vă rog. Sunt Elena Vasilescu, președinta comisiei. Interviul este înregistrat "
+        f"{greeting} Luați loc, vă rog. Sunt Elena Vasilescu, președinta comisiei. La proba reală, interviul este înregistrat "
         "audio-video, conform legii. Vorbim întâi despre dumneavoastră, apoi despre textul pe care l-ați pregătit, "
         "iar la final vă citesc o speță de etică. Nu facem aprecieri pe parcurs. "
         "Vă ascultăm: cine sunteți și de ce doriți să deveniți magistrat?"
@@ -69,6 +69,7 @@ class FreeDirector(Director):
 
     def __init__(self, seed: int | None = None) -> None:
         super().__init__(seed)
+        self.members = MEMBERS
         self.floor: list[str] = []  # cine a avut cuvântul, în ordine
         self.asked: set[str] = set()
         self.twist_told = False
@@ -142,7 +143,7 @@ class FreeDirector(Director):
 
     def _next_member(self) -> str:
         """Cine a vorbit cel mai puțin, niciodată același de două ori la rând."""
-        others = [m for m in MEMBERS if not self.floor or m != self.floor[-1]]
+        others = [m for m in self.members if not self.floor or m != self.floor[-1]]
         fewest = min(self.floor.count(m) for m in others)
         return self.random.choice([m for m in others if self.floor.count(m) == fewest])
 
@@ -171,5 +172,35 @@ class FreeDirector(Director):
             angle = ANGLES[chosen] + (decision.fallback_question if chosen == "tema" else "")
         return (
             f"Ești {BY_ID[decision.character_id].name}. Suntem în {STAGE_NAMES[decision.stage]}; rămâi în ea. {angle} "
-            "Intră direct în subiect; nu începe cu „Ați spus că” sau „Ați menționat”."
+            "Primele cuvinte sunt deja întrebarea sau situația, nu un rezumat al răspunsului candidatului."
         )
+
+
+class TrialDirector(FreeDirector):
+    """Proba gratuită: aceleași trei părți, mai scurte, cu doi membri. Ana Enache conduce."""
+
+    RANGES = {Stage.PRESENTATION: (2, 2), Stage.TEXT: (1, 2), Stage.ETHICS: (2, 2)}
+    LEAD = "psiholog"
+
+    def __init__(self, seed: int | None = None) -> None:
+        super().__init__(seed)
+        self.members = (self.LEAD, "procuror")
+
+    def _decision(self, character_id, intent, instruction, fallback_question, signals=()):
+        if intent in SCRIPTED and intent != "rasturnare":
+            character_id = self.LEAD
+        elif character_id not in self.members or self.floor[-1:] == [character_id]:
+            character_id = self._next_member()
+        return super()._decision(character_id, intent, instruction, fallback_question, signals)
+
+    def _note(self, decision: DirectorDecision) -> DirectorDecision:
+        decision = super()._note(decision)
+        if decision.intent != "deschidere_formala":
+            return decision
+        name = str(self.presentation_sheet.get("nume") or "").strip()
+        return replace(decision, fallback_question=(
+            f"Bună ziua{f', {name}' if name else ''}. Luați loc, vă rog. Sunt Ana Enache, psiholog. La această probă scurtă "
+            "vă pun întrebări eu și domnul procuror Andrei Petrescu. Vorbim întâi despre dumneavoastră, apoi despre textul "
+            "pe care l-ați pregătit, iar la final vă citesc o speță de etică. "
+            "Vă ascultăm: cine sunteți și de ce doriți să deveniți magistrat?"
+        ))

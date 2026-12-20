@@ -57,10 +57,11 @@ def test_live_flow_signed_url_then_token():
         assert headers["Authorization"] == "Bearer anam-key"
         assert body["personaConfig"]["avatarId"] == settings.anam_avatars["procuror"]
         assert body["personaConfig"]["avatarModel"] == "cara-4"
-        assert body["personaConfig"]["directorNotes"]["expressivity"] == 0.1
-        assert "Calm, serious" in body["personaConfig"]["directorNotes"]["customStylePrompt"]
-        assert "head almost completely still" in body["personaConfig"]["directorNotes"]["customStylePrompt"]
+        assert body["personaConfig"]["directorNotes"]["expressivity"] == 0
+        assert "same position" in body["personaConfig"]["directorNotes"]["customStylePrompt"]
+        assert "Head almost still" in body["personaConfig"]["directorNotes"]["customStylePrompt"]
         assert body["personaConfig"]["maxSessionLengthSeconds"] == 180
+        assert body["maxSessions"] == 1
         settings_el = body["environment"]["elevenLabsAgentSettings"]
         assert settings_el["signedUrl"] == "wss://example/signed"
         assert settings_el["dynamicVariables"]["context_summary"] == "rezumat"

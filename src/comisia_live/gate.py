@@ -4,7 +4,7 @@ import threading
 import time
 import uuid
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable
 
 
@@ -16,6 +16,8 @@ class _Entry:
     created_at: float
     last_seen_at: float
     admitted_at: float | None = None
+    started: bool = False
+    group_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -46,10 +48,9 @@ class SessionGate:
 
     Invarianți:
     - niciodată mai multe sesiuni active decât ``max_concurrent``;
-    - o sesiune activă nu e niciodată întreruptă de gate — locul se
-      eliberează doar la release explicit sau la expirarea heartbeat-ului
-      (sesiune abandonată: tab închis, rețea căzută);
-    - promovarea din coadă e strict FIFO.
+    - locul se eliberează la release, la expirarea heartbeat-ului sau a
+      intervalului maxim admis;
+    - reconectarea la un interviu în curs are prioritate în coadă.
 
     Starea e în memorie, per proces token-server. Pentru mai multe procese
     ar trebui un store partajat (Redis etc.); vezi README.
@@ -61,10 +62,14 @@ class SessionGate:
         heartbeat_timeout_seconds: float = 45.0,
         expected_session_seconds: float = 900.0,
         clock: Callable[[], float] = time.monotonic,
+        idle_timeout_seconds: float | None = None,
+        max_active_seconds: float | None = None,
     ) -> None:
         self.max_concurrent = max(1, int(max_concurrent))
         self.heartbeat_timeout_seconds = max(1.0, float(heartbeat_timeout_seconds))
         self.expected_session_seconds = max(1.0, float(expected_session_seconds))
+        self.idle_timeout_seconds = idle_timeout_seconds
+        self.max_active_seconds = max_active_seconds
         self._clock = clock
         self._lock = threading.Lock()
         self._active: dict[str, _Entry] = {}
@@ -73,7 +78,8 @@ class SessionGate:
 
     # -- operații publice -------------------------------------------------
 
-    def acquire(self, client_id: str | None = None) -> GateStatus:
+    def acquire(self, client_id: str | None = None, priority: bool = False,
+                group_id: str = "", group_limit: int = 0) -> GateStatus | None:
         """Cere un loc. Idempotent per client_id: un retry nu dublează coada."""
         with self._lock:
             now = self._clock()
@@ -82,18 +88,52 @@ class SessionGate:
                 existing = self._find(self._by_client.get(client_id, ""))
                 if existing is not None:
                     existing.last_seen_at = now
+                    if priority:
+                        existing.started = True
+                    if priority and existing.state == "queued":
+                        self._queue.remove(existing)
+                        self._queue.appendleft(existing)
+                    self._promote(now)
                     return self._status(existing, now)
+            if group_id and group_limit:
+                count = sum(entry.group_id == group_id for entry in list(self._active.values()) + list(self._queue))
+                if count >= group_limit:
+                    return None
             entry = _Entry(
                 ticket_id=uuid.uuid4().hex,
                 client_id=client_id or uuid.uuid4().hex,
                 state="queued",
                 created_at=now,
                 last_seen_at=now,
+                started=priority,
+                group_id=group_id,
             )
-            self._queue.append(entry)
+            if priority:
+                self._queue.appendleft(entry)
+            else:
+                self._queue.append(entry)
             self._by_client[entry.client_id] = entry.ticket_id
             self._promote(now)
             return self._status(entry, now)
+
+    def owns(self, ticket_id: str, client_id: str) -> bool:
+        with self._lock:
+            now = self._clock()
+            self._prune(now)
+            self._promote(now)
+            entry = self._find(ticket_id)
+            return entry is not None and entry.client_id == client_id
+
+    def mark_started(self, ticket_id: str) -> bool:
+        with self._lock:
+            now = self._clock()
+            self._prune(now)
+            self._promote(now)
+            entry = self._active.get(ticket_id)
+            if entry is None:
+                return False
+            entry.started = True
+            return True
 
     def heartbeat(self, ticket_id: str) -> GateStatus:
         with self._lock:
@@ -168,15 +208,23 @@ class SessionGate:
             del self._by_client[entry.client_id]
 
     def _prune(self, now: float) -> None:
-        """Scoate intrările fără heartbeat. Nu atinge sesiunile vii."""
+        """Scoate intrările abandonate sau care au depășit timpul admis."""
         stale = [
             entry
             for entry in list(self._active.values()) + list(self._queue)
             # în coadă tabul poate fi în fundal, unde browserul rărește cererile
             if now - entry.last_seen_at > self.heartbeat_timeout_seconds * (1 if entry.ticket_id in self._active else 4)
+            or self._active_expired(entry, now)
         ]
         for entry in stale:
             self._remove(entry)
+
+    def _active_expired(self, entry: _Entry, now: float) -> bool:
+        if entry.admitted_at is None:
+            return False
+        elapsed = now - entry.admitted_at
+        return ((self.max_active_seconds is not None and elapsed >= self.max_active_seconds)
+                or (not entry.started and self.idle_timeout_seconds is not None and elapsed >= self.idle_timeout_seconds))
 
     def _promote(self, now: float) -> None:
         while self._queue and len(self._active) < self.max_concurrent:
