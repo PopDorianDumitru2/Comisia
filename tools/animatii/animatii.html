@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Animațiile comisiei · Comisia</title>
+  <link rel="icon" href="assets/icons/bank.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .scene { height: auto !important; width: 100%; max-width: calc((100svh - 250px) * 16 / 9); min-width: min(100%, 620px); aspect-ratio: 16 / 9; margin-inline: auto; }
+    .scene::after { display: none; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 18px 6px; }
+    .bar label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+    .bar input { width: 18px; height: 18px; accent-color: #e6c793; }
+    .controls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 0 18px 24px; }
+    .controls h2 { margin: 0 0 8px; font: 600 1rem/1.2 var(--sans); }
+    .controls button { display: block; width: 100%; margin-bottom: 6px; padding: 8px; overflow-wrap: anywhere; }
+    .controls button.on { border-color: #e6c793; color: #e6c793; }
+    @media (max-width: 620px) { .controls { gap: 6px; padding-inline: 8px; } .controls button { font-size: .75rem; padding: 6px 2px; } .controls h2 { font-size: .85rem; } }
+  </style>
+</head>
+<body data-phase="room">
+  <main>
+    <div class="scene">
+      <img class="scene-photo" width="2048" height="1152" src="assets/comisia-5.webp" alt="Cei cinci membri ai comisiei" />
+      <div class="bench" id="members"></div>
+    </div>
+    <div class="bar">
+      <label><input type="checkbox" id="auto" checked /> Rotație automată, ca în interviu</label>
+      <label><input type="checkbox" id="repeat" /> Reia în buclă animația aleasă</label>
+    </div>
+    <div class="controls" id="controls"></div>
+  </main>
+  <script type="module" src="animatii.js"></script>
+</body>
+</html>
