@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0d0f10" />
+  <title>Politica de cookie-uri · Comisia</title>
+  <meta name="description" content="Informații despre cookie-ul de acces și stocarea locală utilizate de Comisia." />
+  <link rel="canonical" href="{{PUBLIC_URL}}/cookies" />
+  <meta property="og:title" content="Politica de cookie-uri · Comisia" />
+  <meta property="og:description" content="Informații despre cookie-ul de acces și stocarea locală utilizate de Comisia." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="{{PUBLIC_URL}}/cookies" />
+  <meta property="og:image" content="{{PUBLIC_URL}}/assets/brand/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/assets/brand/favicon.ico" sizes="any" />
+  <link rel="icon" href="/assets/brand/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/landing.css" />
+  <link rel="stylesheet" href="/pages.css" />
+  <script type="module" src="/pages.js"></script>
+</head>
+<body class="app page">
+  <a class="skip" href="#content">Mergeți la conținut</a>
+  <header class="page-header">
+    <a class="wordmark" href="/" aria-label="Comisia, pagina principală" translate="no">Comisia</a>
+    <span class="product-name">Simulator de interviu INM</span>
+  </header>
+  <main class="page-content" id="content">
+    <a class="back" href="/"><span aria-hidden="true"></span> Înapoi</a>
+    <h1>Politica de cookie-uri</h1>
+    <p class="page-date">Actualizat la <time datetime="2026-12-20">20 decembrie 2026</time></p>
+    <div class="page-summary">
+      <h2>Pe scurt</h2>
+      <p>Comisia folosește stocarea necesară pentru accesul la simulări și continuitatea exercițiului. Site-ul propriu nu include instrumente de publicitate sau analiză a traficului care să urmărească vizitatorul.</p>
+    </div>
+    <section>
+      <h2>1. Ce este păstrat în browser</h2>
+      <dl class="page-list">
+        <div><dt>Cookie-ul <code>comisia</code></dt><dd>Identifică vizitatorul pentru proba gratuită și are o durată de până la un an. Atributele HttpOnly și SameSite Lax reduc accesul neautorizat; în producție HTTPS este folosit și atributul Secure.</dd></div>
+        <div><dt>Cookie-ul <code>comisia_auth</code></dt><dd>Conține identificatorul aleatoriu al sesiunii autentificate. Este necesar pentru accesul la cont și simulările cumpărate. Expiră după cel mult o oră, poate fi reînnoit când sunteți autentificat și este șters la deconectare. Este protejat prin aceleași atribute.</dd></div>
+        <div><dt>Stocarea Firebase Authentication</dt><dd>Firebase utilizează stocarea locală a browserului, inclusiv IndexedDB sau localStorage, pentru menținerea autentificării și reînnoirea tokenurilor. Aceasta servește accesului la cont; datele locale de autentificare sunt eliminate la ieșirea din cont.</dd></div>
+        <div><dt>Stocarea din sesiunea browserului (<code>sessionStorage</code>)</dt><dd>Ultima fișă de evaluare poate fi păstrată în fila curentă pentru a fi reafișată după reîncărcare sau navigare. Poate include răspunsuri și alte informații din interviu. Este înlocuită la o nouă simulare și, în mod obișnuit, dispare la închiderea filei; unele browsere o pot restaura odată cu sesiunea.</dd></div>
+      </dl>
+      <p>Aceste tehnologii sunt folosite pentru furnizarea serviciului solicitat, în conformitate cu art. 4 din Legea nr. 506/2004 privind prelucrarea datelor cu caracter personal și protecția vieții private în sectorul comunicațiilor electronice.</p>
+    </section>
+    <section>
+      <h2>2. Plata și serviciile externe</h2>
+      <p>Când vă autentificați prin Google sau deschideți pagina de plată Stripe, furnizorii pot utiliza propriile tehnologii, conform <a href="https://policies.google.com/technologies/cookies?hl=ro">informării Google</a> și <a href="https://stripe.com/legal/cookies-policy">politicii Stripe</a>. Serviciile integrate pentru simularea vocală pot utiliza identificatori tehnici de conectare.</p>
+      <p>Mai multe despre destinatarii datelor și perioadele de păstrare găsiți în <a href="/confidentialitate">politica de confidențialitate</a>.</p>
+    </section>
+    <section>
+      <h2>3. Cum gestionați stocarea</h2>
+      <p>Puteți șterge cookie-urile și datele site-ului sau le puteți bloca din setările browserului. Pentru a vă revedea simulările cumpărate, autentificați-vă din nou în același cont. Ștergerea datelor locale poate afecta identificarea probei gratuite și ultima evaluare din filă.</p>
+      <p>Nu afișăm o solicitare de acceptare a cookie-urilor pentru stocarea necesară serviciului. Dacă vom introduce funcții opționale care necesită consimțământ, vă vom solicita alegerea înainte de activarea lor.</p>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <p>© {{YEAR}} {{LEGAL_NAME}}</p>
+      <nav aria-label="Informații legale"><a href="/termeni">Termeni</a><a href="/confidentialitate">Confidențialitate</a><a href="/cookies" aria-current="page">Cookie-uri</a><a href="/contact">Contact</a><a href="/retragere">Retragere din contract</a><a href="https://anpc.ro" target="_blank" rel="noopener noreferrer">ANPC</a></nav>
+      <a class="site-footer-sal" href="https://reclamatiisal.anpc.ro" target="_blank" rel="noopener noreferrer"><img src="/assets/brand/anpc-sal.png" alt="ANPC – Soluționarea alternativă a litigiilor" width="250" height="50" /></a><p class="site-footer-note">Simulare independentă, fără legătură cu INM sau CSM. Personaje fictive, generate cu AI.</p>
+    </div>
+  </footer>
+</body>
+</html>

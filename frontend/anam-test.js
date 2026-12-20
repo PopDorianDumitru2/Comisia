@@ -23,13 +23,12 @@ let heartbeat = null;
 const gateClientId = `anam-test-${Date.now()}`; // stabil: coada e per client
 let enteredRoom = false;   // admis din coadă și intrat în sală
 let queueJoined = false;   // a cerut intrarea (pregătire încheiată), așteaptă chemarea
-let notesPhotoOcrText = ""; // OCR real când există; mock = gol, nu inventăm
+let notesPhotoOcrText = ""; // textul citit din poză
 let prepOvertimeSeconds = 0; // peste limita oficială de 30 min, marcat, neforțat
 let config = {};
 let unseenText = null;
 let usedTextIds = [];
 let prepInterval = null;
-let notesPhotoId = null;
 
 function log(text) {
   const line = document.createElement("div");
@@ -229,9 +228,8 @@ async function showReport() {
     body: JSON.stringify({
       ticket_id: gateTicket,
       transcript: anam.transcript.map((l) => ({ role: l.role, message: l.content, member_id: l.member_id || "" })),
-      text_notes: document.querySelector("#prepNotes")?.value || "",
+      text_notes: writtenAnalysis(),
       prep_overtime_seconds: prepOvertimeSeconds,
-      notes_photo_id: notesPhotoId || "",
     }),
   });
   const data = await res.json().catch(() => ({}));
@@ -250,7 +248,6 @@ const notesPhotoPreview = document.querySelector("#notesPhotoPreview");
 const notesPhotoStatus = document.querySelector("#notesPhotoStatus");
 notesPhotoInput?.addEventListener("change", () => {
   const file = notesPhotoInput.files?.[0];
-  notesPhotoId = null;
   if (!file) return;
   if (!file.type.startsWith("image/")) { notesPhotoStatus.textContent = "Fișierul trebuie să fie o imagine."; return; }
   const reader = new FileReader();
@@ -261,13 +258,12 @@ notesPhotoInput?.addEventListener("change", () => {
     try {
       const res = await fetch("/api/notes-photo", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_data_url: reader.result, filename: file.name }),
+        body: JSON.stringify({ image_data_url: reader.result }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || res.status);
-      notesPhotoId = data.notes_photo.photo_id;
-      notesPhotoOcrText = data.ocr_text || "";
-      notesPhotoStatus.textContent = "Poza notițelor a fost primită. La intrarea în sală, copiile analizei scrise ajung la comisie, ca în proba reală.";
+      notesPhotoOcrText = data.text || "";
+      notesPhotoStatus.textContent = "Poza notițelor a fost citită. La intrarea în sală, copiile analizei scrise ajung la comisie, ca în proba reală.";
     } catch (error) {
       notesPhotoStatus.textContent = `Poza nu a putut fi încărcată: ${error.message}. Poți tasta notițele în schimb.`;
     }
@@ -301,7 +297,7 @@ async function drawText() {
     `${unseenText.kind} · ${unseenText.title} · teme: ${(data.themes || []).join(", ")} · ` +
     `criterii: ${(data.criteria || []).map((c) => c.label).join(" / ")}`;
   prepNotesEl.value = "";
-  notesPhotoId = null; if (notesPhotoPreview) notesPhotoPreview.hidden = true; if (notesPhotoInput) notesPhotoInput.value = "";
+  notesPhotoOcrText = ""; if (notesPhotoPreview) notesPhotoPreview.hidden = true; if (notesPhotoInput) notesPhotoInput.value = "";
   prepBox.hidden = false;
   prepNotesEl.focus();
   let remaining = data.prep_seconds || config.text_prep_seconds || 1800; // oficial 30 min

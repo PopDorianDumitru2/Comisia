@@ -13,3 +13,5 @@ hidden/
 *token*.html
 anam-live-test.html
 comisia-live-local-ids.json
+.openrouter-undo.json
+.comisia-data/

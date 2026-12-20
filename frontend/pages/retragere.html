@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0d0f10" />
+  <title>Retragere din contract · Comisia</title>
+  <meta name="description" content="Depuneți o declarație de retragere dintr-un contract de cumpărare a simulărilor Comisia." />
+  <link rel="canonical" href="{{PUBLIC_URL}}/retragere" />
+  <meta property="og:title" content="Retragere din contract · Comisia" />
+  <meta property="og:description" content="Depuneți o declarație de retragere dintr-un contract de cumpărare a simulărilor Comisia." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="{{PUBLIC_URL}}/retragere" />
+  <meta property="og:image" content="{{PUBLIC_URL}}/assets/brand/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/assets/brand/favicon.ico" sizes="any" />
+  <link rel="icon" href="/assets/brand/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/landing.css" />
+  <link rel="stylesheet" href="/pages.css" />
+  <script type="module" src="/pages.js"></script>
+</head>
+<body class="app page">
+  <a class="skip" href="#content">Mergeți la conținut</a>
+  <header class="page-header">
+    <a class="wordmark" href="/" aria-label="Comisia, pagina principală" translate="no">Comisia</a>
+    <span class="product-name">Simulator de interviu INM</span>
+  </header>
+  <main class="page-content" id="content">
+    <a class="back" href="/"><span aria-hidden="true"></span> Înapoi</a>
+    <h1>Retragere din contract</h1>
+    
+    <p class="page-lead">Completați informațiile de mai jos pentru a transmite decizia de retragere. Consultați <a href="/termeni#dreptul-de-retragere">dreptul de retragere</a> pentru condițiile aplicabile.</p>
+    <form class="withdrawal-form" id="withdrawalForm" method="post" action="/api/billing/withdrawal" aria-describedby="withdrawalHelp">
+      <p id="withdrawalHelp">Prin confirmare, declarați că doriți să vă retrageți din contractul indicat. Introduceți o adresă de e-mail la care puteți primi dovada depunerii.</p>
+      <label for="withdrawalName">Numele și prenumele</label>
+      <input id="withdrawalName" name="name" autocomplete="name" maxlength="150" required />
+      <label for="withdrawalOrder">Codul achiziției de pe chitanță</label>
+      <input id="withdrawalOrder" name="order_reference" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+      <label for="withdrawalDetails">Data plății și pachetul (dacă aveți mai multe comenzi cu același cod)</label>
+      <textarea id="withdrawalDetails" name="contract_details" rows="3" maxlength="400"></textarea>
+      <label for="withdrawalEmail">Adresa de e-mail pentru confirmare</label>
+      <input id="withdrawalEmail" name="email" autocomplete="email" type="email" maxlength="254" required />
+      <button class="btn page-action" type="submit" disabled>Confirmați retragerea</button>
+      <p id="withdrawalStatus" role="status" aria-live="polite"></p>
+    </form>
+    <noscript><p>Pentru transmiterea formularului, activați JavaScript sau folosiți adresa de mai jos.</p></noscript>
+    <p>Puteți transmite și o declarație neechivocă prin e-mail, la <a href="mailto:dorian@memento-media.eu?subject=Comisia%20-%20retragere%20din%20contract">dorian@memento-media.eu</a>. Pentru o solicitare de retragere, nu trimiteți datele cardului.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <p>© {{YEAR}} {{LEGAL_NAME}}</p>
+      <nav aria-label="Informații legale"><a href="/termeni">Termeni</a><a href="/confidentialitate">Confidențialitate</a><a href="/cookies">Cookie-uri</a><a href="/contact">Contact</a><a href="/retragere" aria-current="page">Retragere din contract</a><a href="https://anpc.ro" target="_blank" rel="noopener noreferrer">ANPC</a></nav>
+      <a class="site-footer-sal" href="https://reclamatiisal.anpc.ro" target="_blank" rel="noopener noreferrer"><img src="/assets/brand/anpc-sal.png" alt="ANPC – Soluționarea alternativă a litigiilor" width="250" height="50" /></a><p class="site-footer-note">Simulare independentă, fără legătură cu INM sau CSM. Personaje fictive, generate cu AI.</p>
+    </div>
+  </footer>
+</body>
+</html>

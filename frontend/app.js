@@ -1,12 +1,15 @@
-import { leaveLanding, setupExamples } from "./landing.js";
+import { leaveLanding, setupExamples, renderPanel } from "./landing.js";
+import { initNavigation, currentEntry, markView, goHome, closePanels } from "./navigation.js";
 import { AnamSeatManager } from "./anam.js";
-import { cutOut, prepareCutout } from "./cutout.js";
-import { AVATAR_FIT } from "./avatar-fit.js";
-import { MicListener } from "./mic.js";
-import { replyKind } from "./turns.js";
+import { SQUARES, liveLayers } from "./avatar-fit.js";
+import { startKey } from "./greenscreen.js";
+import { MicListener, waitForLine } from "./mic.js";
+import { AnswerListener, patience, sameWords } from "./listen.js";
 import { IdleLoops } from "./loops.js";
-import { IMPROVISE_TIMEOUT_MS, acceptLine, askAgent } from "./improvise.js";
+import { IMPROVISE_TIMEOUT_MS, acceptLine } from "./improvise.js";
 import { renderReport } from "./report.js";
+import { mayEnter, openPrices, refreshBilling, setupBilling } from "./billing.js";
+import { ensureAccountSession, openAccount } from "./account.js";
 
 // Componența reală (Legea 303/2022): psiholog, doi judecători (președinta
 // e unul dintre ei, la centru), procuror, cadru didactic universitar.
@@ -81,6 +84,7 @@ function setWaiting(state, position = null, waitSeconds = null) {
   waitingHallEl.classList.toggle("called", entering);
   waitingHallEl.inert = entering;
   if (entering) {
+    markView("room", { replace: currentEntry().view === "queue" });
     leaveLanding();
     idleLoops.start();
     const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 680;
@@ -93,6 +97,7 @@ function setWaiting(state, position = null, waitSeconds = null) {
     }, duration);
     return;
   }
+  if (state === "connecting" || queuedNow) markView("queue");
   document.body.dataset.phase = "hall";
   idleLoops.stop();
   showStep("intro");
@@ -124,8 +129,10 @@ function hallNotice(text) {
 // Sala nu s-a deschis: candidatul rămâne la pregătire, cu analiza păstrată.
 function backToPreparation(text) {
   setWaiting("idle");
+  markView("prep", { replace: true });
   showStep("prep");
   prepNotesEl.disabled = false;
+  $("#prepPhotoInput").disabled = false;
   $("#prepDone").disabled = false;
   $("#prepNotice").textContent = text;
   $("#prepNotice").hidden = false;
@@ -215,26 +222,19 @@ function memberById(id) {
 // care intră avatarul live, aliniat exact pe scaun.
 const idleLoops = new IdleLoops();
 
-// Câștigul de culoare al fiecărei fețe live, ca filtru SVG.
-function fitColors() {
-  const svg = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(AVATAR_FIT).map(([id, { color }]) =>
-    `<filter id="tone-${id}" color-interpolation-filters="sRGB"><feComponentTransfer>${["R", "G", "B"].map((c, i) =>
-      `<feFunc${c} type="linear" slope="${color[i]}"/>`).join("")}</feComponentTransfer></filter>`).join("")}</svg>`;
-  document.body.insertAdjacentHTML("beforeend", svg);
-}
-
-// Fața Anam intră exact peste omul din fotografie, fără fundalul ei
-// (tools/fit_avatars.py). Alți furnizori au alt cadru: rămân pe tot scaunul.
+// Straturile feței Anam (avatar-fit.js): sala goală, omul, masa. Alți furnizori
+// nu filmează pe verde: rămân pe tot scaunul.
 function fitSeats() {
   if (config.mock || config.face_provider !== "anam") return;
-  for (const [id, fit] of Object.entries(AVATAR_FIT)) {
+  for (const id of Object.keys(SQUARES)) {
     const el = memberEl(id);
     const slot = el.querySelector(".avatar-slot");
     slot.classList.add("fitted");
-    slot.style.cssText = `left:${fit.x * 100}%;top:${fit.y * 100}%;width:${fit.w * 100}%;aspect-ratio:${fit.ratio};` +
-      `--mask:url("assets/masks/${id}.webp");--edges:url("assets/masks/${id}-margini.webp");--tone:url("#tone-${id}")`;
-    el.querySelector(".plane").style.setProperty("--behind", `url("assets/masks/${id}-fundal.webp")`);
-    el.querySelector(".plane").append(slot);
+    const live = document.createElement("div");
+    live.className = "live";
+    live.innerHTML = liveLayers(id);
+    live.append(slot);
+    el.querySelector(".plane").append(live);
   }
 }
 function renderMembers() {
@@ -256,7 +256,6 @@ function renderMembers() {
     </div>
   `).join("");
   MEMBERS.forEach(({ id }) => idleLoops.add(id, memberEl(id)));
-  fitColors();
   setActive(activeId, "prezentare");
 }
 
@@ -294,7 +293,7 @@ function addLine(speaker, text, kind = "") {
   transcriptEl.appendChild(line);
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
   if (!notice) lineCount += 1;
-  stenogramCountEl.textContent = lineCount ? `· ${lineCount} ${lineCount === 1 ? "replică" : "replici"}` : "";
+  stenogramCountEl.textContent = lineCount ? `· ${lineCount} ${lineCount === 1 ? "replică" : lineCount >= 20 ? "de replici" : "replici"}` : "";
   // Anunțurile de sistem nu se pierd în stenogramă: în hol apar sub
   // titlu, în sală în bara de sus.
   if (notice && document.body.dataset.phase === "hall") hallNotice(text);
@@ -312,14 +311,56 @@ function speakerLine(id) {
   return `${member.name} · ${member.role}`;
 }
 
+const REPORT_STORAGE = "comisia-report";
+let reportSaved = false;
+function savedReport() {
+  try { return JSON.parse(sessionStorage.getItem(REPORT_STORAGE)); } catch { return null; }
+}
+function saveReport(report) {
+  try { sessionStorage.setItem(REPORT_STORAGE, JSON.stringify({ report, trial: interview.trial })); reportSaved = true; }
+  catch { reportSaved = false; }
+  $("#lastReport").hidden = !reportSaved;
+}
+function clearSavedReport() {
+  try { sessionStorage.removeItem(REPORT_STORAGE); } catch { /* spațiu indisponibil */ }
+  reportSaved = false;
+  $("#lastReport").hidden = true;
+}
+
 function showReport(report) {
+  document.body.dataset.phase = "report";
+  markView("report");
+  saveReport(report);
   renderReport(reportEl, report);
+  const actions = document.createElement("div");
+  actions.className = "report-actions";
   const again = document.createElement("button");
   again.type = "button";
   again.className = "btn btn-again";
-  again.textContent = "Reluați simularea";
-  again.addEventListener("click", () => returnButton.click());
-  reportEl.append(again);
+  const trial = interview.trial;
+  again.textContent = trial ? "Continuați cu toată comisia" : "Reluați simularea";
+  again.addEventListener("click", async () => {
+    if (!await confirmLeave(lossMessage("report", "home"))) return;
+    await returnToHall("home");
+    markView("home", { replace: true });
+    if (trial) openPrices();
+  });
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "btn";
+  back.textContent = "Înapoi la pagina principală";
+  back.addEventListener("click", navigateHome);
+  const print = document.createElement("button");
+  print.type = "button";
+  print.className = "btn";
+  print.textContent = "Tipăriți / salvați fișa";
+  print.addEventListener("click", () => {
+    const details = reportEl.querySelector("details");
+    if (details) details.open = true;
+    window.print();
+  });
+  actions.append(back, print, again);
+  reportEl.append(actions);
 }
 
 // ---------- Fețele live (Anam / Simli + agenți ElevenLabs, din browser) ----------
@@ -331,14 +372,14 @@ const anam = new AnamSeatManager({
     if (!el) return null;
     return {
       slot: el.querySelector(".avatar-slot"),
-      show: () => revealAvatar(el),
+      show: () => showAvatar(el),
       hide: (remove) => hideAvatar(el, remove),
       freeze: () => freezeAvatar(el),
     };
   },
-  onTranscript: (evt, memberId) => onVoiceMessage(evt, memberId),
+  hearsCandidate: false,
   onFallback: (id) => console.info(`${memberById(id).name} nu are față live configurată.`),
-  onClosed: (reason) => onVoiceClosed(reason),
+  onClosed: (reason, details) => onVoiceClosed(reason, details),
   onError: (error) => onVoiceError(error),
 });
 
@@ -356,9 +397,22 @@ let avSyncMs = 150;
 let avatarPresent = false;
 const audioGraphs = new Map(); // element audio -> { ctx, delay, panner }
 
+const keys = new Map(); // membru -> desenul care scoate verdele din video-ul lui
+
 // Avatarul intră prin crossfade peste posterul neutru; loopul rămâne dedesubt.
-function showAvatar(memberElement) {
+async function showAvatar(memberElement) {
   if (!memberElement) return;
+  // O mână ridicată la față ar rămâne tăiată sub bustul live.
+  const live = memberElement.querySelector(".avatar-slot")?.firstElementChild;
+  await idleLoops.settled(memberElement.dataset.member);
+  if (live && !live.isConnected) return;
+  const canvas = memberElement.querySelector(".live canvas");
+  if (canvas && live) {
+    keys.get(memberElement)?.stop();
+    const key = startKey(live, canvas);
+    if (!key) return; // fără WebGL: vocea merge, pe scaun rămâne animația
+    keys.set(memberElement, key);
+  }
   memberElement.classList.add("avatar-on");
   idleLoops.cover(memberElement.dataset.member, CROSSFADE_MS + 50);
   avatarPresent = true;
@@ -369,6 +423,9 @@ function showAvatar(memberElement) {
 // se topește înapoi în loop (clasa prewarm/active controlează posterul).
 function hideAvatar(memberElement, removeAfter = false) {
   if (!memberElement) return;
+  // Omul se așază întâi ca în animație, apoi se topește în ea.
+  keys.get(memberElement)?.settle();
+  keys.delete(memberElement);
   memberElement.classList.remove("avatar-on");
   idleLoops.uncover(memberElement.dataset.member);
   if (!document.querySelector(".member.avatar-on")) {
@@ -376,44 +433,21 @@ function hideAvatar(memberElement, removeAfter = false) {
     refreshAudioDelay();
   }
   if (removeAfter) {
-    const slot = memberElement.querySelector(".avatar-slot");
-    const old = [...(slot?.childNodes || [])];
+    const old = [...(memberElement.querySelector(".avatar-slot")?.childNodes || [])];
     window.setTimeout(() => {
       // Doar ce era acolo: între timp poate a intrat din nou un avatar.
       old.forEach((node) => node.remove());
-      if (slot && !slot.childElementCount) slot.classList.remove("cut");
-    }, CROSSFADE_MS + 50);
+    }, CROSSFADE_MS + 400);
   }
-}
-
-// Fața potrivită pe scaun apare după primul cadru decupat; dacă decuparea
-// întârzie, apare cu masca fixă și se înlocuiește din mers.
-const cutouts = new Map();
-const FLAG_BEHIND = { profesor: { flagRightOf: .58, flagAbove: .49 } };
-function revealAvatar(memberElement) {
-  const slot = memberElement.querySelector(".avatar-slot");
-  const video = slot?.querySelector("video");
-  if (!video || !slot.classList.contains("fitted")) { showAvatar(memberElement); return; }
-  let shown = false;
-  const show = () => { if (!shown && video.isConnected && video.videoWidth) { shown = true; showAvatar(memberElement); } };
-  window.setTimeout(show, 700);
-  cutOut(video, show, FLAG_BEHIND[memberElement.dataset.member]).then((cut) => {
-    if (cut && video.isConnected) cutouts.set(memberElement, cut);
-    else if (!cut) show();
-  });
 }
 
 // Înainte de oprirea sesiunii: ultimul cadru al avatarului rămâne pe loc
 // (canvas), ca ieșirea să fie o topire înapoi în bucla comisiei, nu un
 // ecran negru când fluxul video se închide.
 function freezeAvatar(memberElement) {
+  const key = keys.get(memberElement);
+  if (key) { key.stop(); return; } // canvas-ul păstrează singur ultimul cadru
   const video = memberElement?.querySelector(".avatar-slot video");
-  const cut = cutouts.get(memberElement);
-  if (cut) { // canvasul decupat ține deja ultimul cadru
-    cut.freeze();
-    cutouts.delete(memberElement);
-    return;
-  }
   if (!video || !video.videoWidth) return;
   try {
     const still = document.createElement("canvas");
@@ -457,12 +491,14 @@ function attachAvatarVideo(track) {
 function formatWait(seconds) {
   if (!seconds) return "câteva momente";
   const minutes = Math.ceil(seconds / 60);
-  return minutes <= 1 ? "aprox. 1 minut" : `aprox. ${minutes} minute`;
+  return minutes <= 1 ? "aprox. 1 minut" : `aprox. ${minutes} ${minutes >= 20 ? "de " : ""}minute`;
 }
 
 async function gatePost(path, body) {
+  await ensureAccountSession();
   const response = await fetch(path, {
     method: "POST",
+    signal: AbortSignal.timeout(10000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -485,7 +521,7 @@ function startGateHeartbeat() {
       const { status } = await gatePost("/api/session/heartbeat", { ticket_id: ticket });
       if (status !== 404 || gateTicket !== ticket) return; // o eroare de rețea trece
       // Locul a expirat: cerem altul, fără să oprim interviul.
-      const { ok, data } = await gatePost("/api/session/acquire", { client_id: clientId });
+      const { ok, data } = await gatePost("/api/session/acquire", { client_id: clientId, interview_id: interview.id });
       if (!ok || !data.ticket_id) return;
       if (gateTicket === ticket) gateTicket = data.ticket_id;
       else await gatePost("/api/session/release", { ticket_id: data.ticket_id });
@@ -504,8 +540,13 @@ async function releaseGate() {
 // Cere un loc; dacă comisia e ocupată, așteaptă în coadă (poll + heartbeat)
 // și rezolvă doar când e admis. Returnează ticketul sau null la anulare.
 async function acquireGate() {
+  const generation = arrivalGeneration;
   const { ok, data } = await gatePost("/api/session/acquire", { client_id: clientId });
-  if (!ok || !data.ticket_id) throw new Error("Sala nu este disponibilă");
+  if (!ok || !data.ticket_id) throw Object.assign(new Error(data.error || "Sala nu este disponibilă"), { pay: data.pay, account: data.account });
+  if (generation !== arrivalGeneration) {
+    await gatePost("/api/session/release", { ticket_id: data.ticket_id }).catch(() => {});
+    return null;
+  }
   gateTicket = data.ticket_id;
   if (data.admitted) return gateTicket;
   queued = true;
@@ -516,16 +557,16 @@ async function acquireGate() {
   };
   showQueue(data);
   return new Promise((resolve, reject) => {
-    const schedule = () => { gatePollTimer = window.setTimeout(() => poll().catch((e) => { releaseGate(); reject(e); }), 5000); };
+    const schedule = () => { gatePollTimer = window.setTimeout(() => poll().catch((e) => { if (generation === arrivalGeneration) releaseGate(); reject(e); }), 5000); };
     const poll = async () => {
-      if (!queued || !gateTicket) return resolve(null);
+      if (!queued || !gateTicket || generation !== arrivalGeneration) return resolve(null);
       const { ok, data: status } = await gatePost("/api/session/heartbeat", { ticket_id: gateTicket });
-      if (!queued) return resolve(null);
+      if (!queued || generation !== arrivalGeneration) return resolve(null);
       if (!ok) {
         // Bilet expirat cât așteptam: cerem altul, la coada cozii.
         const again = await gatePost("/api/session/acquire", { client_id: clientId });
         if (!again.ok || !again.data.ticket_id) throw new Error("Sala nu este disponibilă");
-        if (!queued) {
+        if (!queued || generation !== arrivalGeneration) {
           await gatePost("/api/session/release", { ticket_id: again.data.ticket_id });
           return resolve(null);
         }
@@ -552,13 +593,16 @@ async function acquireGate() {
 let gateCancelResolve = null;
 
 async function connectLive() {
+  const generation = arrivalGeneration;
   // Intrarea în sală: abia acum locul în gate (coada pentru sală), apoi
   // tokenul. Pregătirea din sala de așteptare nu ocupă locul. În mock, nimic.
   const config = await fetch("/api/config").then((r) => r.json()).catch(() => ({}));
+  if (generation !== arrivalGeneration || config.billing_enabled) return;
   let ticket = null;
   if (!config.mock) {
     statusEl.textContent = "Se verifică dacă sala e liberă…";
     ticket = await acquireGate();
+    if (generation !== arrivalGeneration) return;
     if (!ticket) {
       statusEl.textContent = "Ați renunțat la coadă.";
       liveButton.disabled = false;
@@ -571,6 +615,7 @@ async function connectLive() {
   statusEl.textContent = "Se face legătura cu sala…";
   const response = await fetch(ticket ? `/api/token?ticket_id=${encodeURIComponent(ticket)}` : "/api/token");
   const data = await response.json();
+  if (generation !== arrivalGeneration) return;
   if (!response.ok || data.mock) {
     if (ticket) await releaseGate();
     liveButton.disabled = false;
@@ -584,9 +629,12 @@ async function connectLive() {
   }
 
   const { Room, RoomEvent, Track } = await import("https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.esm.mjs");
+  if (generation !== arrivalGeneration) return;
   room = new Room({ adaptiveStream: true, dynacast: true });
+  const liveRoom = room;
 
   room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+    if (generation !== arrivalGeneration) return;
     if (track.kind === Track.Kind.Video) {
       attachAvatarVideo(track);
     }
@@ -613,7 +661,7 @@ async function connectLive() {
   });
 
   room.on(RoomEvent.DataReceived, (payload, participant, kind, topic) => {
-    if (topic !== "comisia") return;
+    if (topic !== "comisia" || generation !== arrivalGeneration) return;
     try {
       const message = JSON.parse(new TextDecoder().decode(payload));
       if (message.type === "director") {
@@ -635,14 +683,17 @@ async function connectLive() {
 
   room.on(RoomEvent.Disconnected, () => {
     document.querySelectorAll(".member.avatar-on").forEach((el) => hideAvatar(el, true));
+    if (generation !== arrivalGeneration) return;
     statusEl.textContent = "Ședința s-a încheiat";
     setSession("ended");
     liveButton.disabled = false;
     releaseGate();
   });
 
-  await room.connect(data.url, data.token);
-  await room.localParticipant.setMicrophoneEnabled(true);
+  await liveRoom.connect(data.url, data.token);
+  if (generation !== arrivalGeneration) { await liveRoom.disconnect(); return; }
+  await liveRoom.localParticipant.setMicrophoneEnabled(true);
+  if (generation !== arrivalGeneration) { await liveRoom.disconnect(); return; }
   micEnabled = true;
   setSession("live");
   setWaiting("called");
@@ -707,20 +758,12 @@ function updateAudioPan() {
 // ---------- Interviul condus de director ----------
 //
 // Directorul (backend, /api/interview/*) decide etapa, membrul și întrebarea.
-// Vocal: fiecare tur = o sesiune nouă a membrului ales, care spune replica
-// directorului ({{first_line}}) și ascultă răspunsul. Când membrul a primit
-// răspunsul și a încheiat (o replică fără întrebare, sau după o singură
-// întrebare de clarificare), răspunsul ajunge la director și cuvântul trece
-// la următorul membru. În scris: aceeași ordine, răspunsurile se tastează.
+// Vocal: fața membrului e live numai cât rostește replica; apoi comisia ascultă
+// (animație locală), iar răspunsul e transcris. În scris: aceeași ordine,
+// răspunsurile se tastează.
 
-const MESSAGE_SETTLE_MS = 1800; // fără endOfSpeech: mesaj încheiat după această pauză
-const STILL_SPEAKING_MS = 1600; // candidatul e considerat tăcut abia după atâta liniște
-const NO_REPLY_MS = 5000;       // membrul nu mai răspunde după răspunsul candidatului
-const MAX_FOLLOW_UPS = 2;       // clarificări pe care un membru le poate cere într-un tur
-const THINKING_MS = 25000;      // candidatul abia a început: îl așteptăm, nu trecem mai departe
-const CLOSING_MS = 2500;        // pauză în care candidatul își poate continua ultimul răspuns
-const SPEECH_START_MS = 12000;  // legătură pornită, dar membrul nu spune nimic
-const HANDOVER_GRACE_MS = 800;  // ultima silabă se aude înainte de schimbarea feței
+const MAX_FOLLOW_UPS = 2; // clarificări pe care un membru le poate cere la rând
+const mic = new MicListener();
 
 const interview = {
   id: null,
@@ -734,15 +777,18 @@ const interview = {
   ending: false,
   asked: 0,
 };
+let arrivalGeneration = 0;
 
 function resetInterview() {
+  arrivalGeneration += 1;
   Object.assign(interview, {
     id: null, mode: null, sheet: {}, textCase: null, notes: "", prepOvertime: 0,
-    transcript: [], turn: null, ending: false, asked: 0,
+    transcript: [], turn: null, ending: false, asked: 0, noFaces: false, evaluation: null, trial: false,
   });
 }
 
 async function postJson(path, body, timeoutMs = 20000) {
+  await ensureAccountSession();
   const response = await fetch(path, {
     method: "POST",
     signal: AbortSignal.timeout(timeoutMs),
@@ -750,17 +796,33 @@ async function postJson(path, body, timeoutMs = 20000) {
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(data.error || `HTTP ${response.status}`), { pay: data.pay, account: data.account });
   return data;
 }
 
 // Sosirea: fișa de prezentare.
-function beginArrival(mode) {
+let arrivalPreparing = false;
+async function beginArrival(mode) {
+  if (arrivalPreparing) return;
+  arrivalPreparing = true;
+  try {
+    await billingReady;
+    await ensureAccountSession();
+    await refreshBilling();
+  } catch (error) {
+    hallNotice("Nu s-a putut verifica sesiunea de autentificare. Încercați din nou.");
+    return;
+  } finally { arrivalPreparing = false; }
+  if (activeView() !== "home") return;
+  if (!mayEnter()) return;
   resetInterview();
+  clearSavedReport();
+  sheetForm.reset();
   interview.mode = mode;
   hallNoticeEl.hidden = true;
   if (!sheetFieldsEl.childElementCount) renderSheetFields();
   showStep("sheet");
+  markView("sheet");
   sheetForm.querySelector("input, textarea")?.focus({ preventScroll: true });
 }
 
@@ -783,15 +845,18 @@ function renderSheetFields() {
 // Biletul: textul la prima vedere și pregătirea scrisă cu cronometru.
 let prepTimer = null;
 async function drawTicket() {
+  const generation = arrivalGeneration;
   interview.sheet = Object.fromEntries([...new FormData(sheetForm).entries()]
     .map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v));
   let data;
   try {
     data = await fetch("/api/unseen-text").then((r) => r.json());
   } catch {
+    if (generation !== arrivalGeneration) return;
     hallNotice("Biletul nu a putut fi extras. Verificați conexiunea și încercați din nou.");
     return;
   }
+  if (generation !== arrivalGeneration || currentEntry().view !== "sheet") return;
   if (!data?.text?.text) { hallNotice("Biletul nu a putut fi extras. Încercați din nou."); return; }
   interview.textCase = data.text;
   const kinds = { citat: "Citat", proverb: "Proverb", filosofic: "Text filosofic", social: "Text social" };
@@ -803,6 +868,10 @@ async function drawTicket() {
   $("#slipTitle").hidden = bare(data.text.text).startsWith(bare(data.text.title));
   prepNotesEl.value = "";
   prepNotesEl.disabled = false;
+  readingPhotos = false;
+  $("#prepPhoto").hidden = !config.notes_photo;
+  $("#prepPhotoInput").disabled = false;
+  $("#prepPhotoStatus").textContent = PHOTO_HINT;
   $("#prepDone").disabled = false;
   $("#prepNotice").hidden = true;
   $("#prepWritten").hidden = true;
@@ -810,6 +879,7 @@ async function drawTicket() {
     ? "Am terminat pregătirea — intru în coadă pentru sală"
     : "Am terminat pregătirea — intru în sală";
   showStep("prep");
+  markView("prep");
   statusEl.textContent = "Pregătire în scris";
   window.scrollTo(0, 0); // biletul rămâne la vedere
   prepNotesEl.focus({ preventScroll: true });
@@ -827,15 +897,70 @@ async function drawTicket() {
   };
   tick();
   window.clearInterval(prepTimer);
-  prepTimer = window.setInterval(() => { remaining -= 1; tick(); }, 1000);
+  prepTimer = window.setInterval(() => {
+    if (readingPhotos) return; // cât se citește poza, timpul stă
+    remaining -= 1;
+    tick();
+  }, 1000);
+}
+
+// Notițele de pe hârtie: pozele sunt transcrise, iar textul ajunge în aceeași
+// casetă, unde candidatul îl corectează înainte de intrare.
+const PHOTO_HINT = $("#prepPhotoStatus").textContent;
+let readingPhotos = false;
+
+async function photoDataUrl(file) {
+  const image = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, 2200 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return canvas.toDataURL("image/jpeg", .88);
+}
+
+async function readNotesPhotos(files) {
+  if (!files.length || readingPhotos || prepNotesEl.disabled) return;
+  const ticket = interview.textCase;
+  const status = $("#prepPhotoStatus");
+  const problems = [];
+  let read = 0;
+  readingPhotos = true;
+  $("#prepPhotoInput").disabled = true;
+  $("#prepDone").disabled = true;
+  for (const [i, file] of files.entries()) {
+    const which = files.length > 1 ? `Foaia ${i + 1} din ${files.length}` : "Poza";
+    status.textContent = `${which} se citește… Cronometrul stă pe loc.`;
+    try {
+      const image = await photoDataUrl(file).catch(() => { throw new Error("Formatul pozei nu poate fi deschis. Folosiți JPG sau PNG."); });
+      const { text } = await postJson("/api/notes-photo", { image_data_url: image }, 90000);
+      if (interview.textCase !== ticket) return; // a început alt interviu
+      const all = [prepNotesEl.value.trim(), text].filter(Boolean).join("\n\n");
+      prepNotesEl.value = all.slice(0, prepNotesEl.maxLength);
+      if (all.length > prepNotesEl.maxLength) problems.push("Analiza e prea lungă: sfârșitul nu a încăput.");
+      read += 1;
+    } catch (error) {
+      if (interview.textCase !== ticket) return;
+      problems.push(error.name === "TimeoutError" ? `${which}: citirea a durat prea mult. Încercați din nou.` : `${which}: ${error.message}`);
+    }
+  }
+  readingPhotos = false;
+  $("#prepPhotoInput").disabled = false;
+  $("#prepDone").disabled = false;
+  const unclear = prepNotesEl.value.includes("[neclar]") ? " Completați unde scrie [neclar]." : "";
+  status.textContent = [read ? `Am adăugat textul din ${read === 1 ? "poză" : `${read} poze`}. Verificați-l înainte să intrați.${unclear}` : "", ...problems].filter(Boolean).join(" ");
+  if (read) { prepNotesEl.focus({ preventScroll: true }); prepNotesEl.scrollTop = prepNotesEl.scrollHeight; }
 }
 
 async function finishPreparation() {
   if ($("#prepDone").disabled) return;
+  const generation = arrivalGeneration;
   $("#prepDone").disabled = true;
   window.clearInterval(prepTimer);
   interview.notes = prepNotesEl.value.trim();
   prepNotesEl.disabled = true;
+  $("#prepPhotoInput").disabled = true;
   $("#prepNotice").hidden = true;
   $("#prepWritten").hidden = true;
   if (interview.mode === "voice" && !config.mock) {
@@ -846,10 +971,16 @@ async function finishPreparation() {
     let failed = false;
     try {
       ticket = await acquireGate();
-    } catch {
-      failed = true;
+    } catch (error) {
+      failed = error.account ? "account" : true;
     }
+    if (generation !== arrivalGeneration) return;
     liveButton.disabled = false;
+    if (failed === "account") {
+      backToPreparation("Autentificați-vă din nou ca să intrați în sală. Analiza dumneavoastră s-a păstrat cât timp pagina rămâne deschisă.");
+      openAccount();
+      return;
+    }
     if (!ticket) {
       backToPreparation(failed ? "Sala nu este disponibilă momentan. Analiza dumneavoastră s-a păstrat; încercați din nou."
         : "Ați renunțat la coadă. Analiza dumneavoastră s-a păstrat.");
@@ -862,6 +993,7 @@ async function finishPreparation() {
 }
 
 async function startInterview() {
+  const generation = arrivalGeneration;
   let data;
   try {
     data = await postJson("/api/interview/start", {
@@ -869,14 +1001,28 @@ async function startInterview() {
       text_id: interview.textCase?.id || "",
       written_analysis: interview.notes,
       prep_overtime_seconds: interview.prepOvertime,
+      ticket_id: gateTicket,
     });
   } catch (error) {
+    if (generation !== arrivalGeneration) return;
     await releaseGate();
     console.warn("Interviul nu a putut începe:", error.message);
+    if (error.account) {
+      backToPreparation("Autentificați-vă din nou ca să intrați în sală. Analiza dumneavoastră s-a păstrat cât timp pagina rămâne deschisă.");
+      openAccount();
+      return;
+    }
+    if (error.pay) {
+      backToPreparation("Nu mai aveți simulări. Analiza dumneavoastră s-a păstrat cât timp pagina rămâne deschisă.");
+      return;
+    }
     backToPreparation("Legătura cu comisia nu a reușit. Analiza dumneavoastră s-a păstrat; încercați din nou.");
     return;
   }
+  if (generation !== arrivalGeneration) return;
   interview.id = data.interview_id;
+  interview.trial = Boolean(data.trial);
+  anam.interviewId = interview.id;
   // La intrare, fișa și copiile analizei scrise ajung la comisie.
   anam.transcript = [];
   anam.setEthicsContext(null);
@@ -886,9 +1032,9 @@ async function startInterview() {
   setSession(interview.mode === "voice" ? "live" : "mock");
   if (interview.mode === "voice" && !config.mock) {
     mic.start();
-    prepareCutout();
   }
   micEnabled = true;
+  mic.setMuted(false);
   setMicLabel();
   statusEl.textContent = interview.mode === "voice" ? "În sală" : "Exercițiu în scris";
   await applyDecision(data.decision, { delay: 800 });
@@ -899,35 +1045,22 @@ function answerProblem() {
   setCanSend(true);
 }
 
+const saidLines = () => anam.transcript.filter((l) => l.role !== "user").map((l) => l.content);
+
 // Membrul își formulează singur întrebarea, din ce s-a spus până acum.
-async function improvise(decision, answer = "") {
-  if (!answer && !decision.brief) return;
-  const started = performance.now();
-  const context = anam.contextSummary();
+async function improvise(decision) {
+  if (!decision.brief) return;
   try {
-    const { url, decision: preview } = await postJson("/api/interview/improvise", {
-      interview_id: interview.id, member_id: decision.member_id, answer, ticket_id: gateTicket,
+    const { text } = await postJson("/api/interview/improvise", {
+      interview_id: interview.id, ticket_id: gateTicket, member_id: decision.member_id, context: anam.contextSummary({ full: true }),
     }, IMPROVISE_TIMEOUT_MS);
-    if (!url) return;
-    if (preview) decision = preview;
-    const text = await askAgent(url, {
-      timeoutMs: Math.max(1000, IMPROVISE_TIMEOUT_MS - (performance.now() - started)),
-      variables: {
-        context_summary: context,
-        member_name: memberById(decision.member_id).name,
-        first_line: "Vă ascult.",
-        director_instruction: `PREGĂTIRE: formulezi acum replica ta de deschidere. ${decision.brief}`,
-      },
-    });
-    const said = anam.transcript.filter((l) => l.role !== "user").map((l) => l.content);
-    decision.first_line = acceptLine(text, said) || decision.first_line;
-    return decision;
+    decision.first_line = acceptLine(text, saidLines()) || decision.first_line;
   } catch (error) {
     console.info("Se folosește întrebarea de rezervă:", error.message);
   }
 }
 
-async function applyDecision(decision, { delay = 0, finishSpeaking = null, handoffStart = null } = {}) {
+async function applyDecision(decision, { delay = 0 } = {}) {
   if (!decision || interview.ending) return;
   const { id } = interview;
   if (interview.mode === "written") {
@@ -935,13 +1068,6 @@ async function applyDecision(decision, { delay = 0, finishSpeaking = null, hando
     setQuestion(interview.asked ? "Comisia își notează răspunsul…" : "Comisia vă privește fișa…", { waiting: true });
   } else setQuestion("");
   if (interview.mode === "written") await improvise(decision);
-  else {
-    // Use a finished draft only if the candidate's final answer still matches.
-    const turn = interview.turn;
-    const draft = turn?.draft;
-    if (draft && turn.draftAnswer === turn.answers.join(" ") && draft.member_id === decision.member_id &&
-        draft.stage === decision.stage && draft.brief === decision.brief) decision.first_line = draft.first_line;
-  }
   if (interview.ending || interview.id !== id) return;
   setActive(decision.member_id, decision.stage);
   anam.stage = decision.stage;
@@ -957,12 +1083,11 @@ async function applyDecision(decision, { delay = 0, finishSpeaking = null, hando
   }
   if (decision.ethics_case) anam.setEthicsContext(decision.ethics_case);
   if (decision.done) {
-    if (finishSpeaking) await finishSpeaking;
-    if (interview.id === id && !interview.ending) deliberate(decision.first_line);
+    deliberate(decision.first_line);
     return;
   }
   if (interview.mode === "voice") {
-    await startVoiceTurn(decision, finishSpeaking, handoffStart);
+    await startVoiceTurn(decision);
     return;
   }
   interview.transcript.push({ role: "agent", message: decision.first_line, member_id: decision.member_id, stage: decision.stage });
@@ -980,242 +1105,225 @@ async function applyDecision(decision, { delay = 0, finishSpeaking = null, hando
 }
 
 // --- Vocal ---
+// Fața live costă minute, deci e deschisă numai cât membrul rostește replica:
+//   speakLine  -> fața se deschide, spune replica, se închide
+//   hearAnswer -> comisia (animată local) ascultă; răspunsul se transcrie
+//   react      -> la o pauză, comisia formulează reacția cât candidatul mai poate continua
+//   takeAnswer -> același membru cere o clarificare sau directorul dă cuvântul mai departe
 
-async function startVoiceTurn(decision, finishSpeaking, handoffStart) {
+async function startVoiceTurn(decision) {
   const turn = {
     decision,
     member: decision.member_id,
-    answers: [],
-    completed: new Set(),
-    settleTimers: new Map(),
-    noReplyTimer: null,
-    starting: true,
-    advancing: false,
-    heard: 0,           // câte fragmente de răspuns avea la ultima întrebare
-    followUps: 0,       // întrebări de clarificare puse după un răspuns
-    closing: false,     // clarificarea a primit răspuns: turul se încheie
-    writtenFallback: false,
-    heardMember: false, // s-a auzit ceva în sesiunea curentă
-    asked: false,       // întrebarea a fost rostită
-    resumes: 0,
-    handoffStart,
+    line: decision.first_line,
+    answers: [],        // răspunsul la întrebare și la clarificări
+    followUps: 0,
+    writing: false,     // răspunsul curent se tastează
+    speaking: false,
   };
   interview.turn = turn;
-  setCaptions(captionsWanted);
+  if (interview.noFaces) setCaptions(true); // minutele s-au terminat: întrebările apar scrise
+  else setCaptions(captionsWanted);
+  await askAloud(turn);
+}
+
+const turnOver = (turn) => interview.turn !== turn || interview.ending;
+
+async function askAloud(turn) {
   mockForm.hidden = true;
   setQuestion("");
+  const spokenUntil = await speakLine(turn);
+  if (!turnOver(turn)) await hearAnswer(turn, spokenUntil);
+}
+
+// Replica intră în stenogramă când se aude (sau când apare scrisă).
+function recordLine(turn) {
+  if (turn.recorded === turn.line) return;
+  turn.recorded = turn.line;
+  anam.transcript.push({ id: `a-${Date.now()}`, role: "persona", content: turn.line, member_id: turn.member, stage: anam.stage });
+  addLine(speakerLine(turn.member), turn.line, "active-speaker");
+  setQuestion(turn.line);
+}
+
+// Întoarce momentul în care membrul a tăcut.
+async function speakLine(turn) {
+  if (interview.noFaces) { showLine(turn, LIMIT_REACHED); return performance.now(); }
   deskHintEl.textContent = `${memberById(turn.member).name} ia cuvântul…`;
-  const result = await anam.switchTo(turn.member, {
-    ticketId: gateTicket,
-    firstLine: decision.first_line,
-    instruction: decision.director_instruction,
-    force: true,
-    finishSpeaking,
-  });
-  if (interview.turn !== turn) return;
-  turn.starting = false;
-  if (result.superseded) return;
+  turn.speaking = true;
+  turn.faceClosed = false;
+  const result = await anam.switchTo(turn.member, { ticketId: gateTicket, firstLine: turn.line, force: true });
+  if (turnOver(turn) || result.superseded) return 0;
   if (!result.ok || result.fallback) {
-    const reason = result.fallback ? "membrul nu are față live configurată"
-      : result.error?.name === "NotAllowedError" ? "microfonul nu este accesibil; verificați permisiunile"
-        : (result.error?.message || "eroare");
-    voiceFallbackToWritten(turn, reason);
-    return;
+    turn.speaking = false;
+    const message = result.fallback ? "membrul nu are față live configurată" : result.error?.message || "eroare";
+    showLine(turn, /usage limit|upgrade your plan|quota/i.test(message) ? LIMIT_REACHED : message);
+    return performance.now();
   }
-  anam.setMicMuted(!micEnabled);
-  watchForSpeech(turn);
-  deskHintEl.textContent = interview.asked > 1 ? "" : "Răspundeți cu voce tare, în ritmul dumneavoastră. Pauzele de gândire sunt în regulă.";
+  const slot = memberEl(turn.member)?.querySelector(".avatar-slot");
+  let heard;
+  if (result.mock) {
+    recordLine(turn);
+    await new Promise((r) => window.setTimeout(r, 900));
+    heard = { result: "spoken", last: performance.now() };
+  } else {
+    heard = await waitForLine(() => slot?.querySelector("audio") || slot?.querySelector("video"), turn.line.length, {
+      stopped: () => turnOver(turn) || turn.faceClosed,
+      onStart: () => { deskHintEl.textContent = ""; recordLine(turn); },
+    });
+  }
+  turn.speaking = false;
+  if (turnOver(turn)) return 0;
+  anam.stop(); // de aici nu se mai consumă minute
+  if (heard.result !== "spoken") {
+    showLine(turn, heard.result === "silent" ? "membrul nu s-a auzit" : "sesiunea s-a închis");
+    return performance.now();
+  }
+  return heard.last;
 }
 
-// Legătura e pornită, dar membrul tace: întrebarea apare scrisă.
-function watchForSpeech(turn) {
-  window.clearTimeout(turn.speechTimer);
-  turn.speechTimer = window.setTimeout(() => {
-    if (interview.turn !== turn || turn.heardMember || turn.answers.length || turn.advancing || turn.writtenFallback) return;
-    voiceFallbackToWritten(turn, "membrul nu răspunde");
-  }, SPEECH_START_MS);
+// Fără față pentru această replică: întrebarea apare scrisă, interviul merge mai departe.
+const LIMIT_REACHED = "minutele pentru fețele live s-au terminat";
+function showLine(turn, reason) {
+  anam.stop();
+  console.warn(`Fața nu a pornit pentru ${turn.member}: ${reason}`);
+  setCaptions(true);
+  setQuestion(turn.line);
+  recordLine(turn);
+  if (reason !== LIMIT_REACHED) alertDesk("Legătura cu membrul comisiei s-a întrerupt. Întrebarea apare în scris; răspundeți normal.");
+  else if (!interview.noFaces) {
+    interview.noFaces = true;
+    alertDesk("Imaginea live nu este disponibilă acum. Întrebările apar în scris; răspundeți în continuare cu voce tare.");
+  }
+  announce(`${activeLabel.textContent}: ${turn.line}`);
 }
 
-// Sesiunea s-a închis în timpul răspunsului: același membru ascultă mai departe.
-async function resumeVoiceTurn(turn) {
-  turn.resumes += 1;
-  turn.starting = true;
-  turn.heardMember = false;
-  const result = await anam.switchTo(turn.member, {
-    ticketId: gateTicket,
-    firstLine: "Vă ascult, continuați.",
-    instruction: "Legătura s-a întrerupt în timpul răspunsului. Nu repeta întrebarea; ascultă continuarea.",
-    force: true,
+async function hearAnswer(turn, from) {
+  idleLoops.hush(false); // candidatul are cuvântul: comisia ascultă firesc
+  const microphone = config.mock ? true : await mic.start();
+  if (turnOver(turn)) return;
+  if (!microphone) { answerInWriting(turn, "Microfonul nu este accesibil. Verificați permisiunile din browser; până atunci, răspundeți în scris."); return; }
+  deskHintEl.textContent = interview.asked > 1 || turn.followUps ? "" : "Răspundeți cu voce tare, în ritmul dumneavoastră. Pauzele de gândire sunt în regulă.";
+  let lost = false;
+  const listener = config.mock ? mockListener : new AnswerListener({
+    mic,
+    getAccess: () => postJson("/api/interview/listen", { interview_id: interview.id, ticket_id: gateTicket }),
+    onLost: () => { lost = true; },
   });
-  if (interview.turn !== turn || result.superseded) return;
-  turn.starting = false;
-  if (!result.ok || result.fallback) { voiceFallbackToWritten(turn, "sesiunea s-a închis"); return; }
-  anam.setMicMuted(!micEnabled);
-  watchForSpeech(turn);
-}
-
-function onVoiceMessage(evt, memberId) {
-  const turn = interview.turn;
-  if (!turn || interview.mode !== "voice" || interview.ending || memberId !== turn.member) return;
-  const message = [...anam.transcript].reverse().find((m) => m.id === evt.id);
-  if (!message) return;
-  if (evt.role !== "user") {
-    if (evt.interrupted) message.interrupted = true;
-    if (turn.completed.has(evt.id)) return;
-    if (turn.closing || turn.advancing) {
-      // O replică în plus nu se mai aude, deci nici nu se consemnează.
-      anam.transcript = anam.transcript.filter((l) => l !== message);
+  if (config.mock) mockListener.said = "";
+  else listener.start(from);
+  turn.listener = listener;
+  let reply = null; // { text, value }: reacția formulată pentru exact acest răspuns
+  let tries = 0;
+  const started = performance.now();
+  const timer = window.setInterval(() => {
+    if (turnOver(turn) || turn.writing) { window.clearInterval(timer); listener.stop(); return; }
+    const text = listener.text;
+    if (lost) {
+      window.clearInterval(timer);
+      answerInWriting(turn, "Nu vă mai auzim. Continuați răspunsul în scris.", text);
       return;
     }
-    if (!turn.heardMember && turn.handoffStart !== null) {
-      performance.measure("comisia.handoff.first-transcript", { start: turn.handoffStart, end: performance.now() });
-      turn.handoffStart = null;
+    if (!text) return;
+    // Zgomotul din cameră nu e vorbire: fără cuvinte noi, după câteva secunde se socotește liniște.
+    const voice = config.mock ? listener.changedAt : Math.max(started, Math.min(mic.lastVoice, listener.changedAt + 5000));
+    const silent = performance.now() - voice;
+    if (silent < 650 || performance.now() - listener.changedAt < 300) return;
+    idleLoops.hush(true); // fără gesturi noi chiar înainte de replică
+    if (!reply || !sameWords(reply.text, text)) {
+      const mine = reply = { text, value: undefined };
+      if (tries < 12 && text.split(/\s+/).length >= 4) {
+        tries += 1;
+        react(turn, text).then((value) => { mine.value = value; });
+      } else mine.value = null;
     }
-    turn.heardMember = true;
-    setQuestion(message.content);
-    window.clearTimeout(turn.noReplyTimer); // membrul vorbește: nu îi luăm rândul
-  } else if (turn.closing) {
-    window.clearTimeout(turn.noReplyTimer); // candidatul încă vorbește
-  }
-  if (turn.completed.has(evt.id)) return;
-  window.clearTimeout(turn.settleTimers.get(evt.id));
-  if (evt.endOfSpeech === true) completeVoiceMessage(turn, message);
-  else turn.settleTimers.set(evt.id, window.setTimeout(() => completeVoiceMessage(turn, message), MESSAGE_SETTLE_MS));
+    if (silent < (config.mock ? 300 : patience(text, reply.value))) return;
+    window.clearInterval(timer);
+    listener.stop();
+    takeAnswer(turn, text, reply.value || null);
+  }, 120);
 }
 
-function completeVoiceMessage(turn, message) {
-  if (interview.turn !== turn || turn.completed.has(message.id) || turn.advancing) return;
-  turn.completed.add(message.id);
-  const text = String(message.content || "").trim();
-  if (!text) return;
-  if (message.role === "user") {
-    turn.answers.push(text);
-    if (!barelyStarted(turn) && !turn.writtenFallback && !config.mock) {
-      const answer = turn.answers.join(" ");
-      turn.draftAnswer = answer;
-      turn.draft = null;
-      improvise(turn.decision, answer).then((draft) => {
-        if (turn.draftAnswer === answer) turn.draft = draft;
-      });
-    }
-    addLine("Candidat", text, "candidate");
-    window.clearTimeout(turn.noReplyTimer);
-    if (turn.followUps >= MAX_FOLLOW_UPS && !barelyStarted(turn)) {
-      // A răspuns și la clarificare: membrul tace de aici, ca să nu pornească
-      // o întrebare la care candidatul nu ar mai apuca să răspundă.
-      turn.closing = true;
-      memberEl(turn.member)?.querySelectorAll("video, audio").forEach((el) => { el.muted = true; });
-    }
-    turn.noReplyTimer = window.setTimeout(() => advanceTurn(turn), turn.closing ? CLOSING_MS : barelyStarted(turn) ? THINKING_MS : NO_REPLY_MS);
-    return;
-  }
-  turn.asked = true;
-  addLine(speakerLine(turn.member), text, "active-speaker");
-  window.clearTimeout(turn.noReplyTimer);
-  // Membrul a încheiat: a primit răspunsul și nu mai întreabă. Cuvântul
-  // trece mai departe; altfel așteptăm răspunsul la clarificare.
-  if (!turn.answers.length) return;
-  const kind = replyKind(text, message.interrupted);
-  if (kind === "closing") advanceTurn(turn, true);
-  else if (kind === "followUp") {
-    turn.followUps += 1;
-    turn.heard = turn.answers.length;
-  } else {
-    // Întrerupt sau doar un îndemn: dacă urmează tăcere, interviul merge mai departe.
-    const wait = kind === "cut" && message.interrupted && !barelyStarted(turn) ? NO_REPLY_MS : THINKING_MS;
-    turn.noReplyTimer = window.setTimeout(() => advanceTurn(turn), wait);
-  }
-}
+const answerSoFar = (turn, text) => [...turn.answers, text].join(" ");
 
-// „Bună ziua”, „să mă gândesc”: încă nu e un răspuns.
-function barelyStarted(turn) {
-  // se numără doar ce a spus de la ultima întrebare a membrului
-  return turn.answers.slice(turn.heard).join(" ").split(/\s+/).length < (turn.followUps ? 8 : 12);
-}
-
-const mic = new MicListener();
-async function advanceTurn(turn, audibleClosing = false) {
-  if (interview.turn !== turn || turn.advancing || interview.ending) return;
-  // Niciodată peste candidat: transcrierea vine abia după ce tace, deci
-  // singurul semn că încă vorbește e nivelul microfonului.
-  window.clearTimeout(turn.noReplyTimer);
-  if (!turn.writtenFallback && micEnabled && mic.silentFor() < STILL_SPEAKING_MS) {
-    turn.noReplyTimer = window.setTimeout(() => advanceTurn(turn, audibleClosing), 300);
-    return;
-  }
-  turn.advancing = true;
-  const handoffStart = performance.now();
-  // Membrul și-a încheiat rândul: nu se mai aude cât comisia formulează.
-  const hush = () => memberEl(turn.member)?.querySelectorAll("video, audio").forEach((el) => { el.muted = true; });
-  if (turn.closing) hush();
-  turn.settleTimers.forEach((t) => window.clearTimeout(t));
-  deskHintEl.textContent = "";
-  const tail = audibleClosing ? new Promise((r) => window.setTimeout(r, HANDOVER_GRACE_MS)) : null;
-  anam.setMicMuted(true);
-  // „Mulțumesc” se aude până la capăt; ce ar mai spune după, nu.
-  const hushTimer = window.setTimeout(() => { if (interview.turn === turn) hush(); }, 1800);
-  let data;
+// Ce spune comisia la acest răspuns. Directorul nu avansează încă.
+async function react(turn, text) {
   try {
-    data = await postJson("/api/interview/answer", { interview_id: interview.id, text: turn.answers.join(" ") });
-  } catch {
-    window.clearTimeout(hushTimer);
-    if (interview.turn !== turn || interview.ending) return;
-    answerProblem();
-    turn.advancing = false;
-    turn.retries = (turn.retries || 0) + 1;
-    if (turn.writtenFallback) {
-      answerEl.value = turn.answers.pop() || "";
-      anam.transcript.pop();
-      mockForm.hidden = false;
-    } else {
-      anam.setMicMuted(!micEnabled);
-      if (turn.retries <= 5) turn.noReplyTimer = window.setTimeout(() => advanceTurn(turn), 3000);
-    }
-    return;
-  }
-  window.clearTimeout(hushTimer);
-  if (interview.turn === turn && !interview.ending) {
-    await applyDecision(data.decision, { finishSpeaking: tail, handoffStart });
+    return await postJson("/api/interview/improvise", {
+      interview_id: interview.id, ticket_id: gateTicket, member_id: turn.member, context: anam.contextSummary({ full: true }),
+      answer: answerSoFar(turn, text), said: text, may_follow_up: turn.followUps < (interview.trial ? 1 : MAX_FOLLOW_UPS),
+    }, IMPROVISE_TIMEOUT_MS);
+  } catch (error) {
+    console.info("Se folosește întrebarea directorului:", error.message);
+    return null;
   }
 }
 
-// Fără față/voce pentru acest tur: întrebarea apare scrisă, răspunsul se
-// tastează, iar interviul continuă (următorul tur reîncearcă vocal).
-function voiceFallbackToWritten(turn, reason) {
-  turn.writtenFallback = true;
-  window.clearTimeout(turn.speechTimer);
-  setCaptions(true);
-  anam.stop();
-  setCanSend(true);
-  const line = turn.decision.first_line;
-  setQuestion(line);
-  if (!turn.asked) { // altfel e deja în stenogramă
-    anam.transcript.push({ id: `fb-a-${Date.now()}`, role: "persona", content: line, member_id: turn.member, stage: anam.stage });
-    addLine(speakerLine(turn.member), line, "active-speaker");
+async function takeAnswer(turn, text, reply) {
+  if (turnOver(turn)) return;
+  const handoff = performance.now();
+  deskHintEl.textContent = "";
+  anam.transcript.push({ id: `u-${Date.now()}`, role: "user", content: text, member_id: "", stage: anam.stage });
+  addLine("Candidat", text, "candidate");
+  const line = reply ? acceptLine(reply.text, saidLines()) : "";
+  if (reply?.follow_up && line) {
+    turn.answers.push(text);
+    turn.followUps += 1;
+    turn.line = line;
+    await askAloud(turn);
+    return;
   }
-  console.warn(`Vocea nu a pornit pentru ${turn.member}: ${reason}`);
-  alertDesk(reason.startsWith("microfonul")
-    ? "Microfonul nu este accesibil. Verificați permisiunile din browser; până atunci, răspundeți în scris."
-    : "Legătura audio s-a întrerupt. Răspundeți în scris la această întrebare.");
-  announce(`${activeLabel.textContent}: ${line}`);
+  let data;
+  for (let attempt = 0; !data; attempt += 1) {
+    try {
+      data = await postJson("/api/interview/answer", { interview_id: interview.id, request_id: `${interview.id}-${interview.asked}`, text: answerSoFar(turn, text) });
+    } catch (error) {
+      if (turnOver(turn)) return;
+      if (error.pay) {
+        answerInWriting(turn, "Simularea nu mai este disponibilă în această filă. Reveniți la pagina principală.", text);
+        return;
+      }
+      if (attempt >= 3) {
+        anam.transcript.pop();
+        answerInWriting(turn, "Răspunsul nu a ajuns la comisie. Verificați conexiunea și trimiteți-l din nou.", text);
+        return;
+      }
+      await new Promise((r) => window.setTimeout(r, 2000));
+    }
+  }
+  if (turnOver(turn)) return;
+  const { decision } = data;
+  const planned = reply?.decision;
+  if (line && planned?.member_id === decision.member_id && planned.stage === decision.stage && planned.brief === decision.brief) decision.first_line = line;
+  else await improvise(decision);
+  if (turnOver(turn)) return;
+  performance.measure("comisia.handoff", { start: handoff, end: performance.now() });
+  await applyDecision(decision);
+}
+
+// Microfonul sau transcrierea nu merg: răspunsul acesta se tastează.
+function answerInWriting(turn, message, text = "") {
+  turn.writing = true;
+  turn.listener?.stop();
+  setCaptions(true);
+  setCanSend(true);
+  alertDesk(message);
   mockForm.hidden = false;
+  answerEl.value = text;
   answerEl.focus({ preventScroll: true });
 }
 
-function onVoiceClosed() {
-  const turn = interview.turn;
-  // Închiderile cerute de noi (schimbarea membrului) nu contează.
-  if (!turn || interview.mode !== "voice" || interview.ending || turn.starting || turn.advancing || turn.writtenFallback) return;
-  if (anam.client) return; // a închis o sesiune veche, cea curentă rulează
-  if (turn.answers.length) advanceTurn(turn);
-  else if (turn.asked && turn.resumes < 3) resumeVoiceTurn(turn);
-  else voiceFallbackToWritten(turn, "sesiunea s-a închis");
+function onVoiceClosed(reason, details) {
+  console.info("Fața s-a închis:", reason, details || "");
+  if (interview.turn?.speaking) interview.turn.faceClosed = true;
 }
 
 function onVoiceError(error) {
-  if (interview.mode === "voice" && interview.turn?.starting) return; // tratat în startVoiceTurn
+  if (interview.mode === "voice" && interview.turn) return; // tratat în speakLine
   addLine("Sistem", `Față live: ${error.message || error}`);
 }
+
+// În modul de simulare, „microfonul” e window.__comisiaSay("…").
+const mockListener = { said: "", changedAt: 0, get text() { return this.said; }, stop() {} };
 
 // --- În scris (și turul vocal căzut pe scris) ---
 
@@ -1225,29 +1333,35 @@ mockForm.addEventListener("submit", async (event) => {
   if (!answer) { answerEl.focus(); return; }
   if (interview.mode === "written" && !canSend) return; // comisia încă formulează
   answerEl.value = "";
-  addLine("Candidat", answer, "candidate");
   const turn = interview.turn;
-  if (interview.mode === "voice" && turn?.writtenFallback) {
-    anam.transcript.push({ id: `fb-u-${Date.now()}`, role: "user", content: answer, member_id: "", stage: anam.stage });
+  if (interview.mode === "voice" && turn?.writing) {
     mockForm.hidden = true;
-    turn.answers.push(answer);
-    advanceTurn(turn);
+    turn.writing = false;
+    setQuestion("Comisia își notează răspunsul…", { waiting: true });
+    takeAnswer(turn, answer, await react(turn, answer));
     return;
   }
   deskHintEl.textContent = "";
+  addLine("Candidat", answer, "candidate");
   setCanSend(false); // următoarea întrebare se formulează acum
   interview.transcript.push({ role: "user", message: answer, stage: anam.stage });
   anam.transcript.push({ id: `w-u-${interview.asked}`, role: "user", content: answer, member_id: "" });
+  const id = interview.id;
   try {
-    const data = await postJson("/api/interview/answer", { interview_id: interview.id, text: answer });
+    const data = await postJson("/api/interview/answer", { interview_id: id, request_id: `${id}-${interview.asked}`, text: answer });
+    if (interview.id !== id) return;
     await applyDecision(data.decision);
   } catch (error) {
+    if (interview.id !== id) return;
     // răspunsul nu s-a pierdut: se poate retrimite
     setQuestion(interview.transcript.findLast((l) => l.role === "agent")?.message);
     interview.transcript.pop();
     anam.transcript.pop();
     answerEl.value = answer;
-    answerProblem();
+    if (error.pay) {
+      alertDesk("Simularea nu mai este disponibilă în această filă. Reveniți la pagina principală.");
+      setCanSend(true);
+    } else answerProblem();
   }
 });
 
@@ -1260,6 +1374,27 @@ answerEl.addEventListener("keydown", (event) => {
 
 // --- Deliberare și fișa de evaluare ---
 
+function reportTranscript() {
+  return interview.mode === "voice"
+    ? anam.transcript.filter((l) => String(l.content || "").trim())
+      .map((l) => ({ role: l.role === "user" ? "user" : "agent", message: l.content, member_id: l.member_id || "", stage: l.stage || "" }))
+    : interview.transcript;
+}
+
+// Evaluatorul AI citește tot interviul cât comisia deliberează. "" = nu a reușit.
+async function evaluate(transcript) {
+  const id = interview.id;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (interview.id !== id) return "";
+    try {
+      return (await postJson("/api/report/evaluation", { interview_id: id, transcript }, 90000)).evaluation;
+    } catch (error) {
+      console.warn("Evaluatorul AI:", error.message);
+    }
+  }
+  return "";
+}
+
 let deliberationTimer = null;
 function deliberate(closingLine) {
   if (interview.ending) return;
@@ -1268,6 +1403,7 @@ function deliberate(closingLine) {
   passageEl.hidden = true;
   mic.stop();
   anam.stop();
+  releaseGate();
   setActive("presedinte", "deliberare");
   const line = closingLine || config.transitions?.deliberare || "Vă mulțumim. Vă rugăm să așteptați afară, pe hol; comisia deliberează.";
   setQuestion(line);
@@ -1277,6 +1413,12 @@ function deliberate(closingLine) {
   announce(`${line} Comisia deliberează.`);
   activeLabel.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  const answered = reportTranscript();
+  const end = closingLine ? Promise.resolve() : postJson("/api/interview/end", { interview_id: interview.id }).catch((error) => {
+    console.info("Încheierea interviului:", error.message);
+  });
+  const id = interview.id;
+  interview.evaluation = end.then(() => interview.id === id && answered.some((l) => l.role === "user") ? evaluate(answered) : "");
   let remaining = Number.isFinite(config.deliberation_seconds) ? config.deliberation_seconds : 120;
   const skip = $("#skipButton");
   skip.hidden = false;
@@ -1290,17 +1432,21 @@ function deliberate(closingLine) {
   }, 1000);
 }
 
-async function finishDeliberation() {
+async function finishDeliberation(event) {
   const { id } = interview;
   window.clearInterval(deliberationTimer);
   deliberationTimer = null;
   $("#skipButton").hidden = true;
   $("#retryReport").hidden = true;
+  deskHintEl.textContent = "Comisia încheie fișa de evaluare…";
+  const transcript = reportTranscript();
+  let evaluation = await interview.evaluation;
+  if (!evaluation && event?.currentTarget?.id === "retryReport" && transcript.some((l) => l.role === "user")) {
+    interview.evaluation = evaluate(transcript);
+    evaluation = await interview.evaluation;
+  }
+  if (interview.id !== id) return; // a început deja altă simulare
   deskHintEl.textContent = "";
-  const transcript = interview.mode === "voice"
-    ? anam.transcript.filter((l) => String(l.content || "").trim())
-      .map((l) => ({ role: l.role === "user" ? "user" : "agent", message: l.content, member_id: l.member_id || "", stage: l.stage || "" }))
-    : interview.transcript;
   const closing = config.transitions?.final || "Deliberarea s-a încheiat. Vă mulțumim pentru participare.";
   setQuestion(closing);
   setSession("ended");
@@ -1309,15 +1455,33 @@ async function finishDeliberation() {
       ticket_id: gateTicket,
       transcript,
       text_notes: interview.notes,
+      evaluation,
+      interview_id: interview.id,
       prep_overtime_seconds: interview.prepOvertime,
     });
     if (interview.id !== id) return; // a început deja altă simulare
     showReport(data.report);
     statusEl.textContent = "Fișa de evaluare e gata";
+    if (!evaluation && config.notes_photo && transcript.some((l) => l.role === "user")) {
+      const retry = document.createElement("button");
+      retry.className = "btn";
+      retry.type = "button";
+      retry.id = "retryEvaluation";
+      retry.textContent = "Reîncercați evaluarea AI";
+      retry.addEventListener("click", async () => {
+        retry.disabled = true;
+        statusEl.textContent = "Se reîncearcă evaluarea AI…";
+        interview.evaluation = evaluate(transcript);
+        await finishDeliberation();
+        retry.disabled = false;
+      });
+      reportEl.querySelector(".report-actions").prepend(retry);
+    }
   } catch (error) {
     if (interview.id !== id) return;
     console.warn("Fișa de evaluare:", error.message);
     alertDesk("Fișa de evaluare nu a putut fi generată.");
+    statusEl.textContent = "Fișa de evaluare nu a putut fi actualizată";
     $("#retryReport").hidden = false;
   }
   await releaseGate();
@@ -1335,7 +1499,7 @@ function setMicLabel() {
 muteButton.addEventListener("click", async () => {
   micEnabled = !micEnabled;
   if (room) await room.localParticipant.setMicrophoneEnabled(micEnabled);
-  else anam.setMicMuted(!micEnabled);
+  else mic.setMuted(!micEnabled);
   setMicLabel();
 });
 
@@ -1389,13 +1553,50 @@ endButton.addEventListener("click", async () => {
 
 $("#skipButton").addEventListener("click", finishDeliberation);
 
-returnButton.addEventListener("click", async () => {
+function activeView() {
+  if (document.body.dataset.phase === "report") return "report";
+  if (document.body.dataset.phase === "room" || waitingHallEl.classList.contains("called")) return "room";
+  if (!waitingTicketEl.hidden) return "queue";
+  return { sheet: "sheet", prep: "prep" }[waitingHallEl.dataset.step] || "home";
+}
+
+function lossMessage(view, destination) {
+  if (view === "report" && !reportSaved) return "Fișa nu a putut fi păstrată în această filă. Salvați-o înainte de a părăsi pagina.";
+  if (view === "room") return "Interviul se va întrerupe, iar răspunsurile și fișa de evaluare pentru această încercare se pot pierde.";
+  if (view === "queue") return destination === "prep" ? "Veți pierde locul din coadă. Analiza scrisă va rămâne disponibilă." : "Veți pierde locul din coadă și analiza pregătită.";
+  if (view === "prep" && (prepNotesEl.value.trim() || readingPhotos)) return destination === "sheet" ? "Puteți modifica fișa. Dacă extrageți un nou bilet, analiza scrisă actuală se va pierde." : "Analiza scrisă nu va mai fi disponibilă dacă părăsiți această etapă.";
+  if (view === "sheet" && [...new FormData(sheetForm).values()].some((value) => String(value).trim())) return "Datele completate în fișa de prezentare se vor pierde.";
+  return "";
+}
+
+function confirmLeave(message) {
+  if (!message) return Promise.resolve(true);
+  const dialog = $("#leaveDialog");
+  if (dialog.open) return Promise.resolve(false);
+  $("#leaveMessage").textContent = message;
+  dialog.returnValue = "stay";
+  dialog.showModal();
+  return new Promise((resolve) => dialog.addEventListener("close", () => resolve(dialog.returnValue === "leave"), { once: true }));
+}
+
+let lastMode = "written";
+async function returnToHall(destination) {
+  const preserved = { mode: interview.mode, sheet: interview.sheet, textCase: interview.textCase, prepOvertime: interview.prepOvertime };
+  if (interview.mode) lastMode = interview.mode;
+  interview.turn?.listener?.stop();
+  resetInterview(); // invalidează și răspunsurile asincrone ale încercării vechi
+  if (gateCancelResolve) gateCancelResolve();
+  gateCancelResolve = null;
   window.clearInterval(deliberationTimer);
+  deliberationTimer = null;
   window.clearInterval(prepTimer);
+  readingPhotos = false;
   mic.stop();
-  await anam.stop();
-  await releaseGate();
-  resetInterview();
+  const oldRoom = room;
+  room = null;
+  const cleanup = Promise.allSettled([anam.stop(), releaseGate(), oldRoom?.disconnect()]);
+  await Promise.race([cleanup, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  refreshBilling();
   captionsWanted = false;
   setCaptions(false);
   answerEl.value = "";
@@ -1404,10 +1605,90 @@ returnButton.addEventListener("click", async () => {
   setSession("idle");
   setWaiting("idle");
   reportEl.hidden = true;
+  $("#retryReport").hidden = true;
+  $("#skipButton").hidden = true;
+  liveButton.disabled = false;
   setActive("presedinte", "prezentare");
   setQuestion("");
   clearTranscript();
   statusEl.textContent = readyStatus;
+  if (destination === "sheet") {
+    Object.assign(interview, preserved, { mode: preserved.mode || lastMode });
+    if (!sheetFieldsEl.childElementCount) renderSheetFields();
+    showStep("sheet");
+  } else if (destination === "prep" && preserved.textCase) {
+    Object.assign(interview, preserved, { mode: preserved.mode || lastMode });
+    showStep("prep");
+    prepNotesEl.disabled = false;
+    $("#prepPhotoInput").disabled = false;
+    $("#prepDone").disabled = false;
+    $("#prepNotice").hidden = true;
+    statusEl.textContent = "Pregătire în scris";
+    prepNotesEl.focus({ preventScroll: true });
+  } else {
+    sheetForm.reset();
+    prepNotesEl.value = "";
+  }
+  window.scrollTo(0, 0);
+}
+
+async function navigateHome() {
+  const view = activeView();
+  if (view === "home" && currentEntry().panel) {
+    closePanels();
+    if (!currentEntry().panel) renderPanel(null);
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (!await confirmLeave(lossMessage(view, "home"))) return;
+  if (view !== "home") await returnToHall("home");
+  leaveLanding();
+  goHome();
+}
+
+async function navigateBackToSheet() {
+  if (!await confirmLeave(lossMessage("prep", "sheet"))) return;
+  await returnToHall("sheet");
+  if (currentEntry().backView === "sheet") history.back();
+  else markView("sheet", { replace: true });
+}
+
+function restoreReport(saved) {
+  interview.trial = saved.trial;
+  setSession("ended");
+  showReport(saved.report);
+  statusEl.textContent = "Fișa de evaluare e gata";
+}
+
+async function onNavigate(target) {
+  const view = activeView();
+  let destination = target.view;
+  if (view === destination) {
+    renderPanel(target.panel);
+    return true;
+  }
+  // Nu redeschidem automat o sesiune live sau un loc în coadă din istoric.
+  if (destination === "room" || destination === "queue") destination = interview.textCase ? "prep" : "home";
+  const saved = destination === "report" ? savedReport() : null;
+  if ((destination === "prep" && !interview.textCase) || (destination === "report" && !saved)) destination = "home";
+  if (!await confirmLeave(lossMessage(view, destination))) return false;
+  await returnToHall(destination === "report" ? "home" : destination);
+  if (destination !== target.view) markView(destination, { replace: true });
+  if (saved) restoreReport(saved);
+  renderPanel(target.panel);
+  return true;
+}
+
+returnButton.addEventListener("click", navigateHome);
+for (const link of document.querySelectorAll("[data-home]")) link.addEventListener("click", (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  navigateHome();
+});
+$(".skip").addEventListener("click", (event) => {
+  event.preventDefault();
+  $("#intro").focus();
+  $("#intro").scrollIntoView();
 });
 
 // ---------- Pornire ----------
@@ -1425,12 +1706,14 @@ liveButton.addEventListener("click", () => {
     beginArrival("voice");
     return;
   }
-  if (!config.mock && !(config.missing_live || []).length) {
+  if (!config.mock && !config.billing_enabled && !(config.missing_live || []).length) {
     // Calea veche, LiveKit, dacă e configurată.
     liveButton.disabled = true;
     leaveLanding();
     setWaiting("connecting");
+    const generation = arrivalGeneration;
     connectLive().catch(async (error) => {
+      if (arrivalGeneration !== generation) return;
       if (room) await room.disconnect();
       room = null;
       await releaseGate();
@@ -1447,30 +1730,63 @@ liveButton.addEventListener("click", () => {
 });
 
 mockButton.addEventListener("click", () => beginArrival("written"));
-$("#sheetBack").addEventListener("click", () => setWaiting("idle"));
+$("#sheetBack").addEventListener("click", navigateHome);
+$("#prepBack").addEventListener("click", navigateBackToSheet);
+$("#lastReport").addEventListener("click", () => { const saved = savedReport(); if (saved) restoreReport(saved); });
 sheetForm.addEventListener("submit", (event) => { event.preventDefault(); drawTicket(); });
 $("#prepDone").addEventListener("click", finishPreparation);
+$("#prepPhotoInput").addEventListener("change", (event) => {
+  const files = [...event.target.files];
+  event.target.value = ""; // aceeași poză poate fi încercată din nou
+  readNotesPhotos(files);
+});
 $("#prepWritten").addEventListener("click", () => { interview.mode = "written"; finishPreparation(); });
 
 // Tab închis fără „Încheiați”: eliberăm locul imediat; heartbeat-ul e plasa
 // de siguranță dacă beacon-ul nu ajunge.
-window.addEventListener("beforeunload", () => {
+window.addEventListener("beforeunload", (event) => {
+  if (!lossMessage(activeView(), "home")) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
+window.addEventListener("pagehide", () => {
+  mic.stop();
+  anam.stop();
   if (!gateTicket) return;
   const blob = new Blob([JSON.stringify({ ticket_id: gateTicket })], { type: "application/json" });
   navigator.sendBeacon("/api/session/release", blob);
 });
 
+const storedReport = savedReport();
+$("#lastReport").hidden = !storedReport;
+const initialEntry = initNavigation(Boolean(storedReport), onNavigate);
 renderMembers();
+window.addEventListener("comisia-account-changed", async (event) => {
+  if (!event.detail.previous) return;
+  clearSavedReport();
+  if (activeView() !== "home") {
+    await returnToHall("home");
+    markView("home", { replace: true });
+  }
+});
+const billingReady = setupBilling();
 setupExamples({
   motivation: memberById("presedinte"),
   reading: memberById("profesor"),
   ethics: memberById("judecator-civil"),
 });
 setSession("idle");
+if (initialEntry.view === "report") billingReady.then(() => {
+  const report = savedReport();
+  if (currentEntry().view !== "report") return;
+  if (report) restoreReport(report);
+  else markView("home", { replace: true });
+});
+else renderPanel(initialEntry.panel);
 
 function setAvailability(data) {
   const voice = Boolean(data) && ((facesReady() && !data.mock) || (data.mock && simulate) ||
-    (!data.mock && !(data.missing_live || []).length));
+    (!data.mock && !data.billing_enabled && !(data.missing_live || []).length));
   liveButton.hidden = !voice;
   const format = $("#format");
   format.textContent = voice
@@ -1484,7 +1800,7 @@ function setAvailability(data) {
     ? "Simulare independentă de INM. Doar interviul vocal necesită microfon."
     : "Simulare independentă de INM. Momentan, doar în scris.";
   $("#availability").textContent = readyStatus;
-  statusEl.textContent = voice ? "Sala e pregătită" : "Exercițiu în scris";
+  if (activeView() === "home") statusEl.textContent = voice ? "Sala e pregătită" : "Exercițiu în scris";
 }
 
 fetch("/api/config")
@@ -1499,12 +1815,8 @@ fetch("/api/config")
       // Test fără minute: fețe false care „rostesc” replica; candidatul
       // „vorbește” prin window.__comisiaSay("…").
       window.__comisiaSay = (text) => {
-        const turn = interview.turn;
-        if (!turn) return false;
-        const member = turn.member;
-        anam.receive({ id: `sim-u-${Date.now()}`, role: "user", content: text, endOfSpeech: true }, member);
-        // ca agenții reali: membrul încheie cu o replică fără întrebare
-        window.setTimeout(() => anam.receive({ id: `sim-a-${Date.now()}`, role: "persona", content: "Mulțumesc.", endOfSpeech: true }, member), 300);
+        if (!interview.turn || interview.turn.speaking) return false;
+        Object.assign(mockListener, { said: text, changedAt: performance.now() });
         return true;
       };
     }

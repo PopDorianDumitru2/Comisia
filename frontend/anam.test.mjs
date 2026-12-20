@@ -78,6 +78,10 @@ prepManager.setPresentationSheet(Object.fromEntries(Array.from({ length: 5 }, (_
 prepManager.setUnseenTextContext({ text: "Graba strică treaba." }, "O analiză amplă. ".repeat(200));
 prepManager.stage = "text";
 assert.match(prepManager.contextSummary(), /Graba strică treaba/);
+assert.ok(prepManager.contextSummary().length <= 4000);
+assert.doesNotMatch(prepManager.contextSummary(), /ULTIMUL RÂND/);
+prepManager.setUnseenTextContext({ text: "Graba strică treaba." }, "O analiză amplă. ".repeat(400) + "ULTIMUL RÂND");
+assert.match(prepManager.contextSummary({ full: true }), /ULTIMUL RÂND/);
 prepManager.stage = "etica";
 prepManager.setEthicsContext({ text: "Un coleg cere informații confidențiale." });
 assert.match(prepManager.contextSummary(), /Un coleg cere informații/);

@@ -1,9 +1,12 @@
+import { currentEntry, markPanel, closePanels, backPanel } from "./navigation.js";
+
 // Ghidul, comisia și etapele folosesc același dialog.
 const guide = document.querySelector("#guide");
 const hall = document.querySelector("#waitingHall");
 const menu = hall.querySelector(".menu");
 const navigation = hall.querySelector("nav");
 const sound = document.querySelector("#ambience");
+let panelOpener;
 
 function setMenu(open) {
   menu.setAttribute("aria-expanded", String(open));
@@ -25,21 +28,42 @@ hall.addEventListener("click", (event) => {
     if (trigger) menu.focus();
   }
   if (!trigger) return;
-  const panel = document.getElementById(trigger.dataset.panel);
+  if (!guide.open) panelOpener = trigger;
+  markPanel(trigger.dataset.panel);
+  renderPanel(trigger.dataset.panel);
+});
+
+export function renderPanel(id) {
+  const panel = id && document.getElementById(id);
+  if (!panel) {
+    if (guide.open) { guide.close(); panelOpener?.focus(); }
+    return;
+  }
   for (const section of guide.querySelectorAll("section")) section.hidden = section !== panel;
   const heading = panel.querySelector("h2");
   heading.id = panel.id + "-title";
   heading.tabIndex = -1;
   guide.setAttribute("aria-labelledby", heading.id);
   if (!guide.open) guide.showModal();
+  document.querySelector("#guideBack").hidden = !currentEntry().panelDepth || currentEntry().panelDepth < 2;
   heading.focus({ preventScroll: true });
   guide.scrollTop = 0;
-});
+}
+
+function closeGuide() {
+  closePanels();
+  // Legăturile directe nu au intrarea pentru dialog în istoric.
+  if (!currentEntry().panel) renderPanel(null);
+}
+
+document.querySelector("#guideClose").addEventListener("click", closeGuide);
+document.querySelector("#guideBack").addEventListener("click", backPanel);
+guide.addEventListener("cancel", (event) => { event.preventDefault(); closeGuide(); });
 guide.addEventListener("click", (event) => {
   if (event.target !== guide) return;
   const rect = guide.getBoundingClientRect();
   if (event.clientX < rect.left || event.clientX > rect.right ||
-      event.clientY < rect.top || event.clientY > rect.bottom) guide.close();
+      event.clientY < rect.top || event.clientY > rect.bottom) closeGuide();
 });
 
 // Două bătăi discrete, ușor diferite, ale unui ceas de perete.
@@ -74,7 +98,8 @@ sound.addEventListener("click", () => setSound(!clockAudio));
 window.addEventListener("pagehide", () => setSound(false));
 
 export function leaveLanding() {
-  guide.close();
+  renderPanel(null);
+  setMenu(false);
   setSound(false);
   window.scrollTo(0, 0);
 }

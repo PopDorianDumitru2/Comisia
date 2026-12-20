@@ -72,7 +72,7 @@ export function chunkBytes(bytes, size = SIMLI_CHUNK_BYTES) {
 
 // ---------- client live ----------
 
-export async function startSimliSeat({ data, memberId, seat, onMessage, onToolSwitch, onClosed, onError }) {
+export async function startSimliSeat({ data, memberId, seat, microphone = true, onMessage, onToolSwitch, onClosed, onError }) {
   const { SimliClient, LogLevel } = await import(SIMLI_SDK_URL);
 
   const video = document.createElement("video");
@@ -182,7 +182,7 @@ export async function startSimliSeat({ data, memberId, seat, onMessage, onToolSw
 
   // Microfon -> agent, la rata cerută de agent (implicit 16 kHz).
   try {
-    await startMic();
+    if (microphone) await startMic();
   } catch (error) {
     await close("mic_failed");
     throw error;

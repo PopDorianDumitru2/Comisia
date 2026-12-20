@@ -15,9 +15,26 @@
 
 import { startSimliSeat } from "./simli.js";
 
-const SDK_URL = "https://cdn.jsdelivr.net/npm/@anam-ai/js-sdk@latest/+esm";
+const SDK_URL = "https://cdn.jsdelivr.net/npm/@anam-ai/js-sdk@4.31.0/+esm";
 // Ruta comună pentru fețe: serverul alege furnizorul (COMISIA_FACE_PROVIDER).
 const FACE_SESSION_URL = "/api/face/session";
+
+// Fără niciun sunet la intrare, Anam închide sesiunea după ~20 s, în mijlocul unei
+// replici lungi. Îi dăm un ton imperceptibil în locul microfonului.
+let quietStream = null;
+function quietInput() {
+  if (!quietStream) {
+    const ctx = new AudioContext();
+    const tone = ctx.createOscillator();
+    const level = ctx.createGain();
+    const out = ctx.createMediaStreamDestination();
+    level.gain.value = .0005;
+    tone.connect(level).connect(out);
+    tone.start();
+    quietStream = out.stream;
+  }
+  return quietStream.clone();
+}
 
 export class FakeAnamClient {
   // Client fals pentru mock: nu atinge rețeaua, doar marchează slotul.
@@ -62,6 +79,7 @@ export class AnamSeatManager {
     getSeat,               // (memberId) -> { slot, show(), hide(remove) }
     fetchFn = (...args) => fetch(...args),
     clientFactory = null,  // injectabil pentru teste
+    hearsCandidate = true, // false: fața doar rostește replica, aplicația ascultă candidatul
     onTranscript = () => {},
     onFallback = () => {},
     onToolSwitch = () => {},
@@ -73,6 +91,7 @@ export class AnamSeatManager {
     this.stage = ""; // partea probei, dată de director; însoțește fiecare replică
     this.fetchFn = fetchFn;
     this.clientFactory = clientFactory;
+    this.hearsCandidate = hearsCandidate;
     this.onTranscript = onTranscript;
     this.onFallback = onFallback;
     this.onToolSwitch = onToolSwitch;
@@ -106,7 +125,7 @@ export class AnamSeatManager {
   // după enterRoom(); înainte de intrare contextul nu o conține.
   setUnseenTextContext(textCase, writtenAnalysis = "") {
     if (!textCase) { this.extraContext = ""; this.writtenAnalysis = ""; return; }
-    this.writtenAnalysis = String(writtenAnalysis || "").trim().slice(0, 4000);
+    this.writtenAnalysis = String(writtenAnalysis || "").trim().slice(0, 8000);
     const lines = [
       "ETAPA: analiza textului la prima vedere (pregătită în scris înainte de intrarea în sală, susținută oral).",
       `Textul extras (${textCase.kind || "text"}): „${textCase.text}”`,
@@ -150,7 +169,9 @@ export class AnamSeatManager {
       : "";
   }
 
-  contextSummary() {
+  // full: pentru formularea întrebării, analiza scrisă încape întreagă; fețele
+  // live primesc varianta scurtă.
+  contextSummary({ full = false } = {}) {
     // Discuția în ordine, cu nume: membrii se pot lega unii de alții.
     const lines = this.transcript
       .map((line) => [line.role === "user" ? "Candidatul" : this.nameOf(line.member_id), String(line.content || "").replace(/\s+/g, " ").trim()])
@@ -161,10 +182,10 @@ export class AnamSeatManager {
     const extra = this.enteredRoom ? this.extraContext : "";
     const material = this.stage === "etica" ? [this.ethicsContext, sheet]
       : this.stage === "text" ? [extra, sheet] : [sheet, extra];
-    const head = material.filter(Boolean).join("\n").slice(0, 2200);
+    const head = material.filter(Boolean).join("\n").slice(0, full && this.stage === "text" ? 11000 : 2200);
     if (!lines.length) return head;
     const title = "Discuția de până acum, în ordine (nu repeta întrebările deja puse, nici reformulate):";
-    let room = 4000 - head.length - title.length - 2;
+    let room = Math.max(4000, head.length + 1800) - head.length - title.length - 2;
     const recent = [];
     for (const line of lines.reverse()) { // cele mai noi replici au prioritate
       if (line.length + 1 > room) break;
@@ -177,6 +198,7 @@ export class AnamSeatManager {
   // Un fragment de mesaj (stream Anam) sau un mesaj complet (Simli, mock):
   // se adaugă la transcript, lipit de mesajul cu același id.
   receive(evt, memberId = this.currentMember) {
+    if (!this.hearsCandidate) { this.onTranscript(evt, memberId); return; } // stenograma o ține aplicația
     // Închiderea unei replici întrerupte vine după vorbele candidatului.
     const line = this.transcript.findLast((l) => l.id === evt.id);
     if (line) line.content += evt.content;
@@ -236,6 +258,7 @@ export class AnamSeatManager {
         body: JSON.stringify({
           member_id: memberId,
           ticket_id: ticketId,
+          interview_id: this.interviewId || "",
           context_summary: this.contextSummary(),
           first_line: firstLine,
           director_instruction: instruction,
@@ -329,7 +352,8 @@ export class AnamSeatManager {
         onFail: async () => {},
       });
     }
-    await client.streamToVideoElement(video.id);
+    if (this.hearsCandidate) await client.streamToVideoElement(video.id);
+    else await client.streamToVideoElement(video.id, quietInput());
     // Crossfade doar după primul cadru real: altfel scaunul rămâne gol.
     let shown = false;
     const reveal = () => {
@@ -349,6 +373,7 @@ export class AnamSeatManager {
       data,
       memberId,
       seat,
+      microphone: this.hearsCandidate,
       onMessage: receive,
       onToolSwitch: (next) => this.onToolSwitch(next),
       onClosed: (reason) => {

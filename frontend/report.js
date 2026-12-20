@@ -106,7 +106,7 @@ export function renderReport(el, report) {
     <table class="doc-table">
       <thead><tr><th scope="col">Membru</th><th scope="col" class="role">Calitatea</th><th scope="col">Nota</th></tr></thead>
       <tbody>${members.map((m) => `
-        <tr><th scope="row">${escapeHtml(m.name)}</th><td class="role">${escapeHtml(m.role)}</td><td>${grade(m.grade)}</td></tr>`).join("")}
+        <tr><th scope="row">${escapeHtml(m.name)}${m.comment ? `<small>${escapeHtml(m.comment)}</small>` : ""}</th><td class="role">${escapeHtml(m.role)}</td><td>${grade(m.grade)}</td></tr>`).join("")}
       </tbody>
     </table>`}
 
@@ -138,7 +138,7 @@ export function renderReport(el, report) {
     </div>
 
     <details class="doc-transcript">
-      <summary>Stenograma ședinței<span>${turns} ${turns === 1 ? "replică" : "replici"}</span></summary>
+      <summary>Stenograma ședinței<span>${turns} ${turns === 1 ? "replică" : turns >= 20 ? "de replici" : "replici"}</span></summary>
       <div class="report-transcript">${transcriptHtml(report.transcript)}</div>
     </details>
 
@@ -147,7 +147,13 @@ export function renderReport(el, report) {
   // Trimiterile „replica N” deschid stenograma înainte de salt.
   const details = el.querySelector?.(".doc-transcript");
   el.querySelectorAll?.('a[href^="#transcript-"]').forEach((a) => {
-    a.addEventListener("click", () => { if (details) details.open = true; });
+    a.addEventListener("click", (event) => {
+      if (details) details.open = true;
+      const target = el.querySelector?.(a.getAttribute("href"));
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView({ block: "start" });
+    });
   });
   el.querySelector?.("#reportTitle")?.focus?.({ preventScroll: true });
   const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

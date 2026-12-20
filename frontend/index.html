@@ -6,15 +6,28 @@
   <meta name="theme-color" content="#0d0f10" />
   <title>Comisia · simularea probei de interviu INM</title>
   <meta name="description" content="Exersați interviul de admitere la INM cu o comisie virtuală de cinci membri și primiți o fișă de evaluare orientativă." />
-  <link rel="icon" href="assets/icons/bank.svg" />
+  <link rel="canonical" href="{{PUBLIC_URL}}/" />
+  <meta property="og:title" content="Comisia · simularea probei de interviu INM" />
+  <meta property="og:description" content="Exersați interviul de admitere la INM cu o comisie virtuală și primiți o fișă de evaluare orientativă." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="{{PUBLIC_URL}}/" />
+  <meta property="og:image" content="{{PUBLIC_URL}}/assets/brand/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/assets/brand/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/icon.svg" />
+  <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
   <link rel="preload" as="image" href="assets/prag.webp" />
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans-condensed-latin-500-normal.woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="landing.css" />
+  <link rel="stylesheet" href="/pages.css" />
 </head>
 <body class="app" data-phase="hall" data-session="idle">
   <header class="bar" role="banner">
-    <p class="wordmark" translate="no">Comisia</p>
+    <a class="wordmark" href="/" aria-label="Comisia, pagina principală" data-home translate="no">Comisia</a>
 
     <ol class="parts" id="stageLabel" aria-label="Structura probei">
       <li data-stage="prezentare"><span>1</span> Prezentare și motivație</li>
@@ -33,7 +46,7 @@
     <a class="skip" href="#intro">Mergeți la simulare</a>
     <header class="masthead">
       <div class="identity">
-        <div class="wordmark" translate="no">Comisia</div>
+        <a class="wordmark" href="/" aria-label="Comisia, pagina principală" data-home translate="no">Comisia</a>
         <span class="product-name">Simulator de interviu INM</span>
       </div>
       <nav id="navigation" aria-label="Despre interviu">
@@ -41,6 +54,8 @@
         <button data-panel="panel">Membrii comisiei</button>
         <button data-panel="criteria">Evaluare</button>
         <button data-panel="candidateGuide">Ghidul candidatului</button>
+        <button data-panel="pricing" id="navPricing" hidden>Prețuri</button>
+        <button data-panel="account" id="navAccount" class="nav-account" hidden>Contul meu</button>
       </nav>
       <button class="menu" aria-label="Meniu" aria-expanded="false" aria-controls="navigation"><span aria-hidden="true" class="icon"></span></button>
     </header>
@@ -56,13 +71,17 @@
           <button class="start" id="liveButton" hidden aria-describedby="availability"><span aria-hidden="true" class="icon mic"></span>Intrați cu microfonul</button>
           <button class="start" id="mockButton" aria-describedby="format availability"><span aria-hidden="true" class="icon pen"></span>Exersați în scris</button>
         </div>
+        <button class="btn btn-quiet" type="button" id="lastReport" hidden>Revedeți ultima fișă de evaluare</button>
+        <p id="balance" hidden></p>
         <p id="availability" role="status">Se verifică disponibilitatea interviului vocal…</p>
+        <p class="privacy-hint">Interacționați cu personaje AI. Răspunsurile și sunetul microfonului sunt prelucrate de servicii AI. <a href="/confidentialitate" target="_blank" rel="noopener noreferrer">Confidențialitate</a></p>
       </div>
 
       <!-- Sosirea: fișa de prezentare, depusă înainte de bilet. -->
       <form id="stepSheet" hidden>
         <h2 tabindex="-1" id="sheetTitle">Fișa de prezentare</h2>
         <p class="hall-lede">Comisia o primește la intrarea în sală și vă poate întreba din ea. Completați doar ce doriți.</p>
+        <p class="privacy-hint">Fișa poate fi prelucrată de servicii AI. Evitați datele sensibile și datele altor persoane. <a href="/confidentialitate" target="_blank" rel="noopener noreferrer">Confidențialitate</a></p>
         <div class="sheet-fields" id="sheetFields"></div>
         <div class="hall-actions">
           <button class="start" type="submit">Depuneți fișa și extrageți biletul</button>
@@ -91,10 +110,17 @@
           <label for="prepNotes">Analiza scrisă</label>
           <span class="prep-clock" id="prepClock" role="timer" aria-live="off">30:00</span>
         </div>
-        <textarea id="prepNotes" rows="14"></textarea>
+        <textarea id="prepNotes" rows="14" maxlength="8000"></textarea>
+        <p class="privacy-hint">Analiza și fotografiile încărcate pot fi prelucrate de servicii AI. <a href="/confidentialitate" target="_blank" rel="noopener noreferrer">Confidențialitate</a></p>
+        <div class="prep-photo" id="prepPhoto" hidden>
+          <label class="btn" for="prepPhotoInput">Ați scris pe hârtie? Încărcați o poză</label>
+          <input class="sr-file" type="file" id="prepPhotoInput" accept="image/*" multiple>
+          <p class="desk-hint" id="prepPhotoStatus" role="status">La final, fotografiați foile. Le citește un model AI, iar textul apare mai sus, ca să îl verificați.</p>
+        </div>
         <div class="hall-actions">
           <button class="start" type="button" id="prepDone">Am terminat pregătirea</button>
           <button class="btn btn-quiet" type="button" id="prepWritten" hidden>Continuați în scris</button>
+          <button class="btn btn-quiet" type="button" id="prepBack">Înapoi</button>
         </div>
         <p class="hall-notice" id="prepNotice" role="alert" hidden></p>
       </div>
@@ -113,10 +139,61 @@
     </footer>
 
     <dialog id="guide">
-      <form method="dialog"><button class="close" aria-label="Închideți"><span aria-hidden="true" class="icon"></span></button></form>
+      <button class="close" id="guideClose" type="button" aria-label="Închideți"><span aria-hidden="true" class="icon"></span></button>
+      <button class="guide-back" id="guideBack" type="button" hidden><span class="icon arrow-left" aria-hidden="true"></span> Înapoi</button>
+      <section id="pricing" hidden>
+        <h2>Prețuri</h2>
+        <p>O simulare este un interviu întreg: pregătirea textului, cele trei etape cu toți cei cinci membri ai comisiei și fișa de evaluare.</p>
+        <p id="accountPurchaseHint" class="account-purchase" hidden>Autentificați-vă pentru a avea simulările cumpărate în cont, pe orice dispozitiv. <button class="text-action" type="button" data-panel="account">Intrați în cont</button></p>
+        <label class="checkout-consent"><input type="checkbox" id="acceptTerms" required /> <span>Accept <a href="/termeni" target="_blank" rel="noopener noreferrer">termenii</a> și solicit începerea imediată a serviciului. Înțeleg că dreptul de retragere încetează după prestarea integrală a serviciului. Am citit <a href="/confidentialitate" target="_blank" rel="noopener noreferrer">politica de confidențialitate</a>.</span></label>
+        <div class="packs">
+          <div><p class="pack-price">149 lei</p><p>O simulare</p><button class="btn" type="button" data-pack="una">Cumpărați una</button></div>
+          <div><p class="pack-price">549 lei</p><p>Cinci simulări, 109,80 lei fiecare</p><button class="btn btn-primary" type="button" data-pack="cinci">Cumpărați cinci</button></div>
+        </div>
+        <p id="payNotice" role="status"></p>
+        <p id="ownCode" hidden>Codul dumneavoastră: <strong translate="no"></strong>. Păstrați-l: cu el folosiți simulările și pe alt dispozitiv.</p>
+        <form id="codeForm">
+          <label for="codeInput" id="codeLabel">Aveți deja un cod?</label>
+          <div><input id="codeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required /><button class="btn" type="submit">Folosiți codul</button></div>
+        </form>
+        <button id="claimBrowser" type="button" class="text-action" hidden>Asociați achiziția anterioară din acest browser</button>
+        <p class="fineprint">Plata se face cu cardul, pe pagina securizată Stripe. O simulare plătită se consideră folosită la încheierea interviului sau după trei ore de la prima pornire. În acest interval puteți porni aceeași simulare de cel mult patru ori.</p>
+      </section>
+      <section id="account" hidden>
+        <h2 id="accountTitle">Contul dumneavoastră</h2>
+        <p id="accountIntro">Creați un cont gratuit sau autentificați-vă. Proba gratuită și simulările cumpărate rămân în cont, pe orice dispozitiv.</p>
+        <div id="accountSignedOut" hidden>
+          <button type="button" class="btn google-signin" id="accountGoogle"><span class="google-mark" aria-hidden="true">G</span> Continuați cu Google</button>
+          <div class="account-separator"><span>sau prin e-mail</span></div>
+          <form id="accountForm" method="post" action="/api/auth/session">
+            <label for="accountEmail">Adresă de e-mail</label>
+            <input id="accountEmail" name="email" type="email" autocomplete="email" maxlength="254" required />
+            <label for="accountPassword">Parolă</label>
+            <input id="accountPassword" name="password" type="password" autocomplete="current-password" required />
+            <button type="submit" class="btn btn-primary" id="accountSubmit" disabled>Autentificați-vă</button>
+          </form>
+          <div class="account-links"><button class="text-action" type="button" id="accountToggle">Creați un cont</button><button class="text-action" type="button" id="accountReset">Ați uitat parola?</button></div>
+          <p class="fineprint">Prin crearea contului acceptați <a href="/termeni" target="_blank" rel="noopener noreferrer">termenii</a> și puteți consulta <a href="/confidentialitate" target="_blank" rel="noopener noreferrer">politica de confidențialitate</a>.</p>
+        </div>
+        <div id="accountSignedIn" hidden>
+          <div class="account-profile"><span class="account-initial" aria-hidden="true" id="accountInitial"></span><div><span class="account-label">Autentificat ca</span><strong id="accountIdentity"></strong></div></div>
+          <p class="account-balance" id="accountBalance" aria-live="polite"></p>
+          <div id="accountVerification" class="account-verification" hidden>
+            <p>Confirmați adresa de e-mail pentru a cumpăra sau asocia simulări.</p>
+            <div class="account-links"><button type="button" class="text-action" id="accountResend">Retrimiteți e-mailul</button><button type="button" class="btn" id="accountVerified">Am confirmat adresa</button></div>
+          </div>
+          <div class="account-actions"><button class="btn btn-primary" id="accountPrices" type="button" data-panel="pricing">Vedeți pachetele</button><button class="btn" id="accountLogout" type="button">Ieșiți din cont</button></div>
+          <button class="text-action account-delete" type="button" id="accountDelete" aria-expanded="false" aria-controls="accountDeleteConfirm">Ștergeți contul</button>
+          <div id="accountDeleteConfirm" class="account-delete-confirm" hidden>
+            <p id="accountDeleteText">Contul și adresa de e-mail se șterg definitiv. Simulările rămase în cont se pierd. Pentru o rambursare, scrieți-ne înainte la <a href="mailto:dorian@memento-media.eu">dorian@memento-media.eu</a>.</p>
+            <div class="account-actions"><button class="btn" type="button" id="accountDeleteCancel">Renunțați</button><button class="btn btn-danger" type="button" id="accountDeleteYes">Ștergeți definitiv</button></div>
+          </div>
+        </div>
+        <p id="accountNotice" class="account-notice" role="status" aria-live="polite"></p>
+      </section>
       <section id="panel" hidden>
         <h2>Membrii comisiei</h2>
-        <p>Cinci personaje fictive vă ascultă răspunsurile. Președinta conduce interviul.</p>
+        <p>Cinci personaje fictive, generate cu AI, vă ascultă răspunsurile. Președinta conduce interviul.</p>
         <img class="portrait" width="2048" height="1152" src="assets/comisia-5.webp" alt="Comisia virtuală la masa de interviu" loading="lazy" />
         <dl id="roster"></dl>
       </section>
@@ -161,6 +238,7 @@
       </section>
     </dialog>
   </main>
+  <footer class="site-footer" id="siteFooter"><div class="site-footer-inner"><p>© {{YEAR}} {{LEGAL_NAME}}</p><nav aria-label="Informații legale"><a href="/termeni">Termeni</a><a href="/confidentialitate">Confidențialitate</a><a href="/cookies">Cookie-uri</a><a href="/contact">Contact</a><a href="/retragere">Retragere din contract</a><a href="https://anpc.ro" target="_blank" rel="noopener noreferrer">ANPC</a></nav><a class="site-footer-sal" href="https://reclamatiisal.anpc.ro" target="_blank" rel="noopener noreferrer"><img src="/assets/brand/anpc-sal.png" alt="ANPC – Soluționarea alternativă a litigiilor" width="250" height="50" /></a><p class="site-footer-note">Simulare independentă, fără legătură cu INM sau CSM. Personaje fictive, generate cu AI.</p></div></footer>
   <main class="room" id="room" aria-label="Sala comisiei">
     <div class="scene">
       <img class="scene-photo" width="2048" height="1152" src="assets/comisia-5.webp"
@@ -213,6 +291,16 @@
   </main>
 
   <section id="report" class="report" aria-labelledby="reportTitle" hidden></section>
+
+  <dialog id="leaveDialog" aria-labelledby="leaveTitle" aria-describedby="leaveMessage">
+    <h2 id="leaveTitle">Părăsiți această etapă?</h2>
+    <p id="leaveMessage"></p>
+    <form method="dialog" class="leave-actions">
+      <button class="btn btn-primary" value="stay" autofocus>Rămâneți aici</button>
+      <button class="btn" value="leave">Părăsiți etapa</button>
+    </form>
+  </dialog>
+  <noscript><p class="noscript">Pentru simulare, activați JavaScript în browser. <a href="/contact">Contact</a></p></noscript>
 
   <script type="module" src="app.js"></script>
 </body>

@@ -140,13 +140,10 @@ button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
 .member.avatar-on .avatar-slot { opacity: 1; }
 .member :is(video, canvas).avatar-live { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
 .member canvas.avatar-still { position: absolute; inset: 0; }
-/* Mișcarea de ascultare: două clipuri suprapuse per scaun, aceeași felie ca
-   fotografia. Cel nou apare deasupra celui vechi, deci nu se vede prin ele. */
-.idle {
-  position: absolute; inset: 0; isolation: isolate; pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
-          mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
-}
+/* Mișcarea de ascultare: două clipuri suprapuse per om, aceeași felie ca
+   fotografia. Cel nou apare deasupra celui vechi, deci nu se vede prin ele.
+   Lățimea și locul fiecăruia vin din loops.js: brațele trec peste coloane. */
+.idle { position: absolute; top: 0; bottom: 0; isolation: isolate; pointer-events: none; }
 .idle video { opacity: 0; }
 .idle video.on { opacity: 1; }
 .idle video.on.top { z-index: 1; animation: idle-in .5s ease; }
@@ -268,6 +265,7 @@ kbd { font: inherit; padding: 1px 5px; border: 1px solid var(--rule-strong); bor
 .doc-table th { font: 600 var(--t-xs)/1.4 var(--sans); color: var(--paper-muted); border-bottom-color: var(--paper-ink); }
 .doc-table tbody th { font: 600 var(--t-md)/1.5 var(--sans); color: var(--paper-ink); border-bottom-color: var(--paper-rule); }
 .doc-table td:last-child, .doc-table th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.doc-table small { display: block; max-width: 46ch; padding-right: 16px; font: 400 var(--t-sm)/1.45 var(--sans); color: var(--paper-muted); }
 .doc-table .role { color: var(--paper-muted); font-family: var(--sans); font-size: var(--t-sm); }
 
 .criterion { padding: 20px 0 8px; border-top: 1px solid var(--paper-rule); }
@@ -349,9 +347,11 @@ kbd { font: inherit; padding: 1px 5px; border: 1px solid var(--rule-strong); bor
   .room { padding-bottom: 12px; }
 }
 @media (max-width: 360px) {
-  .bar { grid-template-columns: 1fr auto; }
+  .bar { grid-template-columns: auto 1fr auto; gap: 8px; }
   .parts { justify-self: start; }
-  .bar .wordmark { display: none; }
+  .bar .wordmark { font-size: 1.08rem; }
+  .bar .parts li { font-size: .69rem; }
+  .bar .parts li span { display: none; }
 }
 @media (min-width: 901px) and (max-height: 860px) {
   .scene { height: max(24vw, 45svh); }
@@ -443,6 +443,13 @@ kbd { font: inherit; padding: 1px 5px; border: 1px solid var(--rule-strong); bor
 .prep-notes textarea { min-height: 22rem; resize: vertical; }
 .prep-notes textarea:disabled { opacity: .6; }
 .prep .hall-actions { margin-top: 6px; }
+.prep-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.prep-photo[hidden] { display: none; }
+.prep-photo .desk-hint { flex: 1 1 16rem; }
+.prep-photo label { cursor: pointer; }
+.sr-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.prep-photo:has(.sr-file:focus-visible) label { outline: 2px solid var(--gold); outline-offset: 2px; }
+.prep-photo:has(.sr-file:disabled) label { opacity: .6; cursor: default; }
 
 .desk-hint { margin: 0; font-size: var(--t-sm); color: var(--muted); min-height: 1.5em; }
 
@@ -461,23 +468,18 @@ kbd { font: inherit; padding: 1px 5px; border: 1px solid var(--rule-strong); bor
 /* Planul scaunului: felia fotografiei la scara ei reală, decupată vertical
    identic cu object-position, ca fața live să cadă pe omul din fotografie. */
 .plane { position: absolute; left: 0; width: 100%; aspect-ratio: 409.6 / 1152; top: var(--focus-y); transform: translateY(calc(var(--focus-y) * -1)); pointer-events: none; }
-.member .avatar-slot.fitted {
-  inset: auto; height: auto;
-  -webkit-mask: var(--mask) 0 0 / 100% 100% no-repeat; mask: var(--mask) 0 0 / 100% 100% no-repeat;
-}
-/* Decupat pe fiecare cadru (cutout.js): rămâne doar topirea spre haină. */
-.member .avatar-slot.fitted.cut { -webkit-mask-image: var(--edges); mask-image: var(--edges); }
-.member .avatar-slot.fitted :is(video, canvas).avatar-live { position: absolute; inset: 0; background: none; filter: var(--tone); }
+/* Fața live: sala goală, omul fără verde, masa cu mâinile. Se aprind împreună;
+   la stingere așteaptă puțin, cât omul revine în poza din animație. */
+.live { position: absolute; inset: 0; opacity: 0; transition: opacity var(--crossfade) ease .35s; }
+.member.avatar-on .live { opacity: 1; transition-delay: 0s; }
+.live > img, .live > canvas { position: absolute; display: block; max-width: none; }
+.live > canvas { transform-origin: 50% 100%; }
+.member .live .avatar-slot { opacity: 0; } /* video-ul verde doar alimentează canvas-ul */
 .member.active { z-index: 1; }
 /* Fără subtitrare în sală; cititoarele de ecran o primesc în continuare. */
 body[data-session="live"]:not(.captions) .question-text {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.plane::before {
-  content: ""; position: absolute; inset: 0; background: var(--behind, none) 0 0 / 100% 100% no-repeat;
-  opacity: 0; transition: opacity var(--crossfade) ease;
-}
-.member.avatar-on .plane::before { opacity: 1; }
 /* Aceeași înălțime tot interviul: sala nu sare când apare textul. */
 @media (min-width: 641px) {
   body:is([data-session="live"], [data-session="deliberating"]) .scene { height: min(calc((100cqw + 2 * var(--gutter)) * 1152 / 2048), 57svh); }
@@ -499,6 +501,20 @@ body:is([data-session="deliberating"], [data-session="ended"]) .scene-hall { opa
 .passage:not([hidden]) ~ .question-text { font-size: clamp(1.3rem, 1.7vw, 1.6rem); }
 .report .btn-again { margin-top: 28px; color: var(--paper-ink); border-color: var(--paper-ink); }
 .report .btn-again:hover { background: var(--paper-ink); color: var(--paper); }
+.report .report-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+.report .report-actions .btn { color: var(--paper-ink); border-color: var(--paper-ink); margin: 0; }
+.report .report-actions .btn:hover { color: var(--paper); background: var(--paper-ink); }
+#leaveDialog { background: var(--ink-raised); color: var(--text); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 28px; width: min(30rem, calc(100vw - 32px)); max-height: 90svh; }
+#leaveDialog h2 { margin: 0; font: 500 1.8rem/1.1 var(--display); }
+#leaveDialog::backdrop { background: rgb(5 4 3 / .72); backdrop-filter: blur(7px); }
+.leave-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.noscript { padding: 18px var(--gutter); }
+@media print {
+  body[data-phase="report"] { background: white; color: black; }
+  body[data-phase="report"] .bar, body[data-phase="report"] .report-actions { display: none; }
+  body[data-phase="report"] .report { width: 100%; max-width: none; margin: 0; padding: 0; background: white; box-shadow: none; }
+  body[data-phase="report"] :is(.criterion, .verdict, .doc-table tr) { break-inside: avoid; }
+}
 
 /* ---------- Accesibilitate și telefoane ---------- */
 button, .btn { min-height: 44px; }
