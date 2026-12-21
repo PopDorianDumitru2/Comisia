@@ -1,7 +1,5 @@
-const PANEL_HASH = {
-  motivation: "etape", reading: "etape-2", ethics: "etape-3", panel: "comisia",
-  criteria: "evaluare", candidateGuide: "ghid", pricing: "preturi", account: "cont",
-};
+// Doar contul se deschide în dialog; restul sunt secțiuni ale primei pagini.
+const PANEL_HASH = { account: "cont" };
 const VIEW_HASH = { home: "", sheet: "fisa", prep: "pregatire", queue: "asteptare", room: "sala", report: "raport" };
 
 const panelAt = () => Object.keys(PANEL_HASH).find((panel) => `#${PANEL_HASH[panel]}` === location.hash) || null;

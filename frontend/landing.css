@@ -45,8 +45,8 @@
 body[data-phase="hall"] :is(.bar, .room, .report),
 body:is([data-phase="room"], [data-phase="report"]) .hall,
 body[data-phase="report"] .room,
-body:not([data-phase="hall"]) #siteFooter,
-.hall:is([data-step="sheet"], [data-step="prep"], :has(#waitingTicket:not([hidden]))) ~ #siteFooter { display: none; }
+body:not([data-phase="hall"]) :is(#siteFooter, #home),
+.hall:is([data-step="sheet"], [data-step="prep"], :has(#waitingTicket:not([hidden]))) ~ :is(#siteFooter, #home) { display: none; }
 body:has(dialog[open]) { overflow: hidden; }
 
 .hall {
@@ -55,7 +55,7 @@ body:has(dialog[open]) { overflow: hidden; }
   isolation: isolate;
   min-height: 100svh;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   padding-inline: var(--edge);
   overflow: clip;
   background: #0d0f10;
@@ -100,8 +100,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .arrow-left { --image: url(assets/icons/arrow-left.svg); }
 .mic { --image: url(assets/icons/microphone.svg); }
 .pen { --image: url(assets/icons/pen-nib.svg); }
-.sound { --image: url(assets/icons/speaker-slash.svg); }
-.sound[aria-pressed=true] { --image: url(assets/icons/speaker-high.svg); color: var(--gold); }
 .menu { --image: url(assets/icons/list.svg); }
 .close, .menu[aria-expanded=true] { --image: url(assets/icons/x.svg); }
 
@@ -111,7 +109,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .app ::selection { background: var(--gold); color: var(--ink); }
 .app textarea { caret-color: var(--gold); }
 .identity { display: flex; align-items: center; gap: 22px; }
-.product-name { font-size: .88rem; color: #ddd6c9; border-left: 1px solid var(--rule-strong); padding-left: 20px; }
 .masthead {
   position: relative;
   z-index: 1;
@@ -165,8 +162,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .app .btn-danger:hover:not(:disabled) { color: var(--ink); background: #e6836d; border-color: #e6836d; }
 #claimBrowser { margin-top: 16px; }
 .hall #lastReport { margin-top: 10px; }
-.masthead nav { display: flex; gap: clamp(20px, 2.6vw, 44px); }
-.masthead button { min-height: 44px; }
+.masthead nav { display: flex; align-items: center; gap: clamp(20px, 2.6vw, 44px); }
+.masthead :is(button, nav a) { min-height: 44px; display: inline-flex; align-items: center; color: inherit; text-decoration: none; transition: color .2s; }
+.masthead nav a:hover { color: var(--gold); }
 .hall .masthead .menu { display: none; }
 .hall-copy {
   align-self: center;
@@ -222,27 +220,31 @@ body:has(dialog[open]) { overflow: hidden; }
 .hall #liveButton:not([hidden]) + #mockButton:hover { color: var(--gold); }
 .hall #availability { margin-top: 14px; font-size: .83rem; color: var(--muted); }
 .hall p.hall-notice { margin-top: 20px; }
-.hall-footer, .samples { display: flex; align-items: center; gap: clamp(22px, 3vw, 56px); }
-.hall-footer {
-  justify-content: space-between;
-  padding-block: clamp(22px, 3.6svh, 48px);
-  border-top: 1px solid rgb(245 231 204 / .25);
+/* Pașii, sub întrebare */
+.hall-steps {
+  list-style: none;
+  margin: clamp(30px, 5svh, 60px) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  max-width: 27em;
+  font-size: clamp(1rem, 1.2vw, 1.15rem);
+  line-height: 1.45;
+  color: #dedbd5;
 }
-.hall .hall-footer button { min-height: 44px; font-size: .95rem; }
-.samples span { color: var(--muted); font-size: .92rem; }
-.samples button { position: relative; }
-.samples button[aria-pressed=true]::after {
+.hall-steps li { position: relative; padding-left: 22px; text-wrap: pretty; }
+.hall-steps li::before {
   content: "";
   position: absolute;
-  inset: auto 0 2px;
-  height: 2px;
+  left: 2px;
+  top: .62em;
+  width: 7px;
+  height: 7px;
   background: var(--gold);
+  transform: rotate(45deg);
 }
-.sound { gap: 10px; }
-.hall .hall-footer .sound { font-size: .875rem; }
-.hall dialog small { color: var(--gold); font-size: .95rem; }
-#candidateGuide h3 { margin: 22px 0 0; font-size: 1rem; color: var(--gold); }
-.hall #candidateGuide h3 + p { margin-top: 4px; }
+.hall-steps li:only-child { padding-left: 0; }
+.hall-steps li:only-child::before { display: none; }
 /* Detaliile și alegerea modului de lucru */
 .hall dialog {
   background: var(--ink-raised);
@@ -271,19 +273,13 @@ body:has(dialog[open]) { overflow: hidden; }
   font: 500 1.4rem/1.25 var(--display);
   color: var(--gold);
 }
-.hall dialog small + h2 { margin-top: 10px; }
-.hall dialog .forward { margin-top: 30px; gap: 12px; min-height: 44px; }
 .hall dialog h2:focus { outline: none; }
-.hall dialog:has(#panel:not([hidden])) { padding-block: 30px; }
 .hall dialog { scrollbar-color: #887557 transparent; scrollbar-width: thin; }
-.portrait { width: 100%; height: auto; aspect-ratio: 2.35; object-fit: cover; object-position: center 70%; }
-.hall dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); font-size: .92rem; }
-.hall dd { margin: 0; text-align: right; color: var(--gold); }
 .hall #queueTitle { margin: 24px 0; }
 .hall .ticket { margin: 18px 0; }
 .ticket strong { margin-inline: 8px; font: 500 2rem var(--display); color: var(--gold); }
 .ticket span { display: block; color: var(--muted); }
-.hall:has(#waitingTicket:not([hidden])) :is(nav, .hall-footer, .menu, .skip) { visibility: hidden; }
+.hall:has(#waitingTicket:not([hidden])) :is(nav, .menu, .skip) { visibility: hidden; }
 .passage { margin: 0 0 20px; padding: 0 0 0 16px; font-size: 1.32rem; }
 .app .btn-primary { background: var(--gold); border-color: var(--gold); }
 .app .btn-primary:hover { background: #f1d5a5; }
@@ -302,7 +298,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .hall { --edge: 4.5vw; }
   .hall-copy { max-width: 49vw; }
   .hall .hall-actions .start { padding-inline: 18px; min-height: 50px; font-size: .94rem; }
-  .product-name { max-width: 10rem; line-height: 1.3; }
   .hall::before {
     background: linear-gradient(180deg, #090c0ee8, #090c0eb8 8%, transparent 24%, transparent 63%, #0d0f10 100%),
                 linear-gradient(90deg, #0b0e10e0, #0b0e10a0 42%, transparent 73%);
@@ -310,7 +305,6 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 @media (max-width: 930px) {
   .masthead { min-height: 74px; }
-  .product-name { max-width: none; }
   .hall .masthead .menu { display: inline-flex; width: 44px; margin-right: -10px; }
   .menu .icon { width: 27px; }
   .masthead nav {
@@ -323,19 +317,16 @@ body:has(dialog[open]) { overflow: hidden; }
     border: 1px solid var(--rule-strong);
   }
   .masthead:not(:has(.menu[aria-expanded=true])) nav { display: none; }
+  .hall .masthead nav button { justify-content: flex-start; }
   .hall-copy { max-width: 52vw; }
   .hall .hall-lede { max-width: 21em; }
   .doorway { object-position: 66% 30%; }
   .hall h1 { font-size: 5.85vw; }
-  .hall .hall-footer button { font-size: .89rem; }
-  .sound span:last-child { display: none; }
-  .sound { width: 44px; }
 }
 @media (max-width: 740px), (max-aspect-ratio: 3/4) {
   .hall { --edge: 6vw; --crop: clamp(325px, 53svh, 550px); }
   .wordmark { font-size: 1.55rem; }
   .identity { gap: 14px; }
-  .product-name { font-size: .79rem; padding-left: 14px; }
   .doorway { height: var(--crop); object-position: 92% 23%; }
   .hall::before {
     height: calc(var(--crop) + 2px);
@@ -346,44 +337,171 @@ body:has(dialog[open]) { overflow: hidden; }
   .hall .byline { margin-top: 20px; font-size: .85rem; gap: 4px 8px; }
   #role::before { margin-right: 8px; }
   .hall .hall-lede { max-width: 30rem; font-size: .98rem; line-height: 1.5; margin-top: 28px; }
-  .hall-actions { margin-top: 20px; }
+  .hall-actions { margin-top: 24px; }
   .hall #availability { font-size: .81rem; }
-  .hall-footer { position: relative; padding-block: 15px 20px; }
-  .hall-footer .sound { position: absolute; top: 5px; right: -8px; }
-  .samples { flex-wrap: wrap; gap: 6px 24px; }
-  .samples span { flex-basis: 100%; font-size: .85rem; }
-  .hall dl > div { font-size: .84rem; }
+  .hall-steps { margin-top: 26px; font-size: .98rem; gap: 8px; }
   .hall dialog .close { top: 2px; right: 2px; }
   .hall dialog h2 { margin-right: 24px; }
 }
 @media (max-width: 500px) {
   .hall .start { width: 100%; }
   .hall-actions { gap: 0; }
-  .samples { width: 100%; justify-content: space-between; gap: 6px; }
-}
-@media (max-width: 390px) {
-  .product-name { max-width: 9.5rem; }
-  .identity { gap: 11px; }
 }
 
-/* Prețuri */
-.hall #balance { margin-top: 18px; color: var(--gold); }
-.packs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 24px; border-block: 1px solid var(--rule-strong); }
-.packs > div { padding: 20px 0; display: grid; align-content: space-between; justify-items: start; gap: 4px; }
-.packs > div + div { border-left: 1px solid var(--rule-strong); padding-left: 24px; }
-.hall dialog .packs p { margin: 0; }
-.hall dialog .packs .pack-price { font: 500 2.2rem/1.1 var(--display); color: var(--text); }
-.packs .btn { margin-top: 14px; }
-.hall dialog #payNotice { color: var(--gold); }
-.hall dialog #payNotice:empty { display: none; }
-#ownCode strong { color: var(--text); white-space: nowrap; }
-#codeForm { margin-top: 24px; }
-#codeForm label { display: block; font-size: var(--t-sm); color: #dedbd5; margin-bottom: 6px; }
-#codeForm div { display: flex; gap: 10px; }
-#codeInput { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; font: inherit; color: var(--text); background: transparent; border: 1px solid rgb(236 231 223 / .45); border-radius: 4px; }
-#codeInput:focus { outline: 2px solid var(--gold); }
-@media (max-width: 480px) {
-  .packs { grid-template-columns: 1fr; }
-  .packs > div + div { border-left: 0; border-top: 1px solid var(--rule-strong); padding-left: 0; }
-  #codeForm div { flex-direction: column; }
+/* Prima pagină, sub hol: etapele, comisia, ghidul și prețurile */
+.home {
+  --edge: max(6.25vw, (100vw - 1440px) / 2);
+  background: #0d0f10;
+  color: var(--text);
+  padding-inline: var(--edge);
 }
+.home-section {
+  padding-block: clamp(64px, 10vw, 128px);
+  border-top: 1px solid rgb(245 231 204 / .18);
+  scroll-margin-top: 0;
+}
+.home :is(h2, h3, p, dl, dd, ul, ol, figure, blockquote) { margin: 0; }
+.home h2 {
+  font: 500 clamp(2.2rem, 4.2vw, 3.6rem)/1.02 var(--display);
+  letter-spacing: -.03em;
+}
+.home h2:focus { outline: none; }
+.home h3 { font: 600 1.06rem/1.3 var(--sans); }
+.home .kicker {
+  color: var(--gold);
+  font-size: .82rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.section-head { max-width: 44rem; margin-bottom: clamp(36px, 5vw, 60px); }
+.home .section-lede { margin-top: 20px; color: #d7d2ca; font-size: clamp(1rem, 1.2vw, 1.12rem); line-height: 1.6; text-wrap: pretty; }
+.home .fineprint { margin-top: 32px; max-width: 50rem; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+
+/* Etapele */
+.stages { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 2vw, 28px); }
+.stages li {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 14px;
+  padding: clamp(24px, 2.6vw, 36px);
+  background: var(--ink-raised);
+  border: 1px solid rgb(245 231 204 / .14);
+}
+.stage-number { font: 500 3rem/1 var(--display); color: var(--gold); }
+.home .stages h3 { font: 500 1.6rem/1.1 var(--display); letter-spacing: -.02em; }
+.stages p { color: #d7d2ca; line-height: 1.6; }
+.stages blockquote {
+  margin-top: 8px;
+  padding-left: 16px;
+  border-left: 1px solid var(--gold);
+  font: 500 1.18rem/1.3 var(--display);
+  color: var(--gold);
+}
+
+/* Comisia: numele stau sub fiecare om din fotografie */
+.panel-photo img { display: block; width: 100%; height: auto; aspect-ratio: 2.35; object-fit: cover; object-position: center 70%; }
+.panel-photo dl { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--gold); }
+.panel-photo dl > div { padding: 14px 12px 0 0; }
+.panel-photo dt { font-weight: 600; }
+.panel-photo dd { margin-top: 4px; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+
+/* Ghidul */
+.guide-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(24px, 3vw, 48px); }
+.guide-steps > div { border-top: 1px solid rgb(245 231 204 / .3); padding-top: 20px; }
+.home .guide-steps h3 { color: var(--gold); }
+.guide-steps p { margin-top: 10px; color: #d7d2ca; line-height: 1.6; }
+.criteria { margin-top: clamp(40px, 5vw, 64px); }
+.criteria-bar { display: flex; gap: 4px; margin-top: 16px; }
+.criteria-bar > div { flex: var(--share) 1 0; min-width: 0; border-top: 4px solid var(--gold); padding-top: 12px; }
+.criteria-bar > div + div { border-top-color: rgb(230 199 147 / .55); }
+.criteria-bar > div:last-child { border-top-color: rgb(230 199 147 / .3); }
+.criteria-bar dt { font-weight: 600; }
+.criteria-bar dd { margin-top: 2px; color: var(--muted); font-size: .9rem; }
+
+/* Prețuri: o alegere clară, pachetul recomandat în prim-plan */
+.pricing .section-head { margin-bottom: clamp(28px, 4vw, 44px); }
+.home .pricing-balance { margin-top: 16px; color: var(--gold); }
+.plans {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(16px, 2vw, 28px);
+  align-items: stretch;
+  max-width: 920px;
+}
+.plan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(24px, 3vw, 40px);
+  background: var(--ink-raised);
+  border: 1px solid rgb(245 231 204 / .16);
+}
+.home .plan h3.plan-qty { font: 500 1.5rem/1 var(--display); letter-spacing: -.01em; color: #e9e4dc; }
+.plan-qty strong { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; margin-right: 10px; border: 1px solid rgb(245 231 204 / .35); font-weight: 600; }
+.plan-best .plan-qty strong { background: var(--gold); border-color: var(--gold); color: #181610; }
+.home .plan-price { margin-top: 10px; font: 500 1.4rem/1 var(--display); color: var(--muted); }
+.plan-price strong { font-size: clamp(3.2rem, 5vw, 4.2rem); font-weight: 500; letter-spacing: -.03em; color: var(--text); margin-right: 4px; }
+.home .plan-unit { color: var(--muted); font-size: .92rem; }
+.plan-unit s { margin-right: 8px; text-decoration-color: var(--risk); }
+.plan-buy { margin-top: auto; width: 100%; min-height: 52px; font-weight: 600; }
+.plan-best {
+  border: 1px solid var(--gold);
+  background: linear-gradient(180deg, rgb(230 199 147 / .09), rgb(230 199 147 / .02) 55%), var(--ink-raised);
+  box-shadow: 0 24px 60px -30px rgb(230 199 147 / .35);
+}
+.home .plan-badge {
+  position: absolute;
+  top: 0;
+  left: clamp(24px, 3vw, 40px);
+  transform: translateY(-50%);
+  padding: 5px 12px;
+  background: var(--gold);
+  color: #181610;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.home .plan-best .plan-price strong { color: var(--gold); }
+.home .plan-save { align-self: flex-start; margin-top: 6px; padding: 3px 10px; border: 1px solid rgb(127 176 105 / .6); color: #a9d394; font-size: .88rem; font-weight: 600; }
+.plan-points { list-style: none; padding: 0; margin: 16px 0 26px; display: grid; gap: 8px; }
+.plan-points li { position: relative; padding-left: 26px; color: #e1ddd6; line-height: 1.45; }
+.plan-points li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: .28em;
+  width: 12px;
+  height: 7px;
+  border-left: 2px solid var(--gold);
+  border-bottom: 2px solid var(--gold);
+  transform: rotate(-45deg);
+}
+.pricing .checkout-consent { max-width: 920px; margin-top: 28px; color: #d7d2ca; }
+.home #payNotice { margin-top: 16px; color: var(--gold); }
+.home #payNotice:empty { display: none; }
+.pricing-trust { list-style: none; padding: 0; margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px 28px; color: var(--muted); font-size: .9rem; }
+.pricing-trust li { position: relative; padding-left: 18px; }
+.pricing-trust li::before { content: ""; position: absolute; left: 0; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: #7fb069; }
+.home .pricing-trial { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--rule-strong); max-width: 920px; color: #d7d2ca; }
+.pricing-trial .text-action { font-weight: 600; }
+
+@media (max-width: 900px) {
+  .stages, .guide-steps { grid-template-columns: 1fr; }
+  .stages li { grid-template-rows: none; }
+  .panel-photo dl { grid-template-columns: 1fr 1fr; gap: 0 16px; border-top: 0; }
+  .panel-photo dl > div { padding: 12px 0; border-top: 1px solid var(--rule-strong); }
+  .panel-photo img { aspect-ratio: 16 / 9; }
+}
+@media (max-width: 740px) {
+  .home { --edge: 6vw; }
+  .plans { grid-template-columns: 1fr; gap: 28px; }
+  .plan-best { order: -1; }
+  .criteria-bar { flex-direction: column; gap: 14px; }
+  .criteria-bar > div { flex: none; }
+}
+
+/* Ce mai are candidatul, sub butoane */
+.hall #balance { margin-top: 18px; color: var(--gold); }

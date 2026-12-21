@@ -1,16 +1,18 @@
 import { currentEntry, markPanel, closePanels, backPanel } from "./navigation.js";
 
-// Ghidul, comisia și etapele folosesc același dialog.
+// Etapele, comisia, ghidul și prețurile sunt secțiuni ale primei pagini;
+// dialogul rămâne doar pentru cont.
 const guide = document.querySelector("#guide");
 const hall = document.querySelector("#waitingHall");
 const menu = hall.querySelector(".menu");
 const navigation = hall.querySelector("nav");
-const sound = document.querySelector("#ambience");
+// Legăturile directe (/#preturi) se citesc înainte ca istoricul să rescrie adresa.
+const initialSection = location.hash.slice(1);
 let panelOpener;
 
 function setMenu(open) {
   menu.setAttribute("aria-expanded", String(open));
-  if (open) navigation.querySelector("button").focus();
+  if (open) navigation.querySelector("a, button").focus();
 }
 
 menu.addEventListener("click", () => setMenu(menu.getAttribute("aria-expanded") !== "true"));
@@ -20,6 +22,29 @@ document.addEventListener("keydown", (event) => {
     menu.focus();
   }
 });
+
+export function showSection(id) {
+  const section = document.getElementById(id);
+  if (!section || section.hidden) return;
+  if (guide.open) {
+    guide.close();
+    closePanels();
+  }
+  setMenu(false);
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  section.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  const heading = section.querySelector("h2");
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("[data-section]");
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  showSection(link.dataset.section);
+});
+
 hall.addEventListener("click", (event) => {
   if (event.target.closest(".menu")) return;
   const trigger = event.target.closest("[data-panel]");
@@ -35,8 +60,8 @@ hall.addEventListener("click", (event) => {
 
 export function renderPanel(id) {
   const panel = id && document.getElementById(id);
-  if (!panel) {
-    if (guide.open) { guide.close(); panelOpener?.focus(); }
+  if (!panel || !guide.contains(panel)) {
+    if (guide.open) { guide.close(); panelOpener?.focus({ preventScroll: true }); }
     return;
   }
   for (const section of guide.querySelectorAll("section")) section.hidden = section !== panel;
@@ -66,58 +91,15 @@ guide.addEventListener("click", (event) => {
       event.clientY < rect.top || event.clientY > rect.bottom) closeGuide();
 });
 
-// Două bătăi discrete, ușor diferite, ale unui ceas de perete.
-// Sunetul este sintetizat local și nu pornește decât la cerere.
-let clockAudio;
-function setSound(enabled) {
-  sound.setAttribute("aria-pressed", String(enabled));
-  if (!enabled) {
-    clockAudio?.close();
-    clockAudio = null;
-    return;
-  }
-  const ctx = new AudioContext();
-  clockAudio = ctx;
-  const rate = ctx.sampleRate;
-  const buffer = ctx.createBuffer(1, 2 * rate, rate);
-  const samples = buffer.getChannelData(0);
-  for (let i = 0; i < samples.length; i++) {
-    const t = (i % rate) / rate;
-    const pitch = i < rate ? 740 : 590;
-    const impact = Math.sin(t * pitch * 2 * Math.PI) + .55 * (Math.random() - .5);
-    samples[i] = .11 * impact * Math.exp(-100 * t) + .018 * Math.sin(t * pitch * Math.PI) * Math.exp(-19 * t);
-  }
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.loop = true;
-  source.connect(ctx.destination);
-  source.start();
-}
-if (!window.AudioContext) sound.hidden = true;
-sound.addEventListener("click", () => setSound(!clockAudio));
-window.addEventListener("pagehide", () => setSound(false));
-
 export function leaveLanding() {
   renderPanel(null);
   setMenu(false);
-  setSound(false);
   window.scrollTo(0, 0);
 }
 
-// Exemplele se pot citi înainte de a începe proba. Alegerea unui exemplu
-// nu modifică ordinea întrebărilor din interviu.
-export function setupExamples(examiners) {
-  const buttons = hall.querySelectorAll("[data-example]");
-  function select(button) {
-    const stage = button.dataset.example;
-    const examiner = examiners[stage];
-    for (const option of buttons) option.setAttribute("aria-pressed", String(option === button));
-    document.querySelector("#waitingTitle").textContent =
-      document.getElementById(stage).querySelector("blockquote").textContent;
-    document.querySelector("#examiner").textContent = examiner.name;
-    document.querySelector("#role").textContent =
-      examiner.id === "presedinte" ? "Președinta comisiei" : examiner.role;
+// După ce pagina și prețurile s-au încărcat, o legătură directă duce la secțiunea ei.
+export function openInitialSection() {
+  if (initialSection && document.getElementById(initialSection)?.closest("#home")) {
+    requestAnimationFrame(() => showSection(initialSection));
   }
-  for (const button of buttons) button.addEventListener("click", () => select(button));
-  select(buttons[0]);
 }

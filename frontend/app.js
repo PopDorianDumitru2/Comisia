@@ -1,4 +1,4 @@
-import { leaveLanding, setupExamples, renderPanel } from "./landing.js";
+import { leaveLanding, openInitialSection, renderPanel } from "./landing.js";
 import { initNavigation, currentEntry, markView, goHome, closePanels } from "./navigation.js";
 import { AnamSeatManager } from "./anam.js";
 import { HEADS, SQUARES, liveLayers } from "./avatar-fit.js";
@@ -1770,11 +1770,6 @@ window.addEventListener("comisia-account-changed", async (event) => {
   }
 });
 const billingReady = setupBilling();
-setupExamples({
-  motivation: memberById("presedinte"),
-  reading: memberById("profesor"),
-  ethics: memberById("judecator-civil"),
-});
 setSession("idle");
 if (initialEntry.view === "report") billingReady.then(() => {
   const report = savedReport();
@@ -1783,19 +1778,22 @@ if (initialEntry.view === "report") billingReady.then(() => {
   else markView("home", { replace: true });
 });
 else renderPanel(initialEntry.panel);
+billingReady.then(openInitialSection, openInitialSection);
 
 function setAvailability(data) {
   const voice = Boolean(data) && ((facesReady() && !data.mock) || (data.mock && simulate) ||
     (!data.mock && !data.billing_enabled && !(data.missing_live || []).length));
   liveButton.hidden = !voice;
-  const format = $("#format");
-  format.textContent = voice
-    ? "Depuneți fișa, pregătiți textul la prima vedere, apoi răspundeți comisiei cu voce tare. La\u00a0final, primiți o evaluare orientativă."
-    : `Cei cinci membri ai comisiei virtuale vă pun întrebări și continuă de la răspunsurile dumneavoastră. La\u00a0final, primiți o evaluare orientativă.`;
-  if (!data) {
-    format.textContent = "Simularea nu este disponibilă acum. Reîncărcați pagina peste câteva minute.";
-    mockButton.disabled = true;
-  }
+  // Proba scrisă rămâne doar ca rezervă, când serverul nu are interviul vocal.
+  mockButton.hidden = voice;
+  const steps = data ? [
+    "Completați fișa de prezentare.",
+    "Pregătiți în 30 de minute un text la prima vedere.",
+    voice ? "Răspundeți cu voce tare celor cinci membri ai comisiei." : "Răspundeți în scris celor cinci membri ai comisiei.",
+    "Primiți fișa de evaluare, cu punctaj orientativ.",
+  ] : ["Simularea nu este disponibilă acum. Reîncărcați pagina peste câteva minute."];
+  $("#format").replaceChildren(...steps.map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+  if (!data) mockButton.disabled = true;
   readyStatus = voice
     ? "Simulare independentă de INM. Doar interviul vocal necesită microfon."
     : "Simulare independentă de INM. Momentan, doar în scris.";

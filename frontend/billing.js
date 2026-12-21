@@ -15,8 +15,8 @@ export function offer(state) {
 }
 
 const $ = (selector) => document.querySelector(selector);
-const VOICE = { free: "Intrați cu microfonul", paid: "Intrați cu microfonul", trial: "Proba gratuită cu microfonul", pay: "Intrați cu microfonul" };
-const WRITTEN = { free: "Exersați în scris", paid: "Exersați în scris", trial: "Proba gratuită în scris", pay: "Exersați în scris" };
+const VOICE = { free: "Intrați cu microfonul", paid: "Intrați cu microfonul", trial: "Încercați gratuit", pay: "Intrați cu microfonul" };
+const WRITTEN = { free: "Exersați în scris", paid: "Exersați în scris", trial: "Încercați gratuit", pay: "Exersați în scris" };
 let state = { enabled: false };
 
 async function call(path, body) {
@@ -40,15 +40,12 @@ function show(next) {
   label($("#liveButton"), VOICE[entry]);
   label($("#mockButton"), WRITTEN[entry]);
   $("#navPricing").hidden = !state.enabled;
+  $("#preturi").hidden = !state.enabled;
   $("#balance").hidden = !note;
   $("#balance").textContent = note;
-  $("#ownCode").hidden = !state.code;
-  $("#ownCode strong").textContent = state.code || "";
-  $("#accountPurchaseHint").hidden = !state.account_required || state.authenticated;
-  $("#codeForm").hidden = state.account_required && !state.authenticated;
-  $("#codeLabel").textContent = state.account_required ? "Aveți un cod de la o achiziție anterioară?" : "Aveți deja un cod?";
-  $("#codeForm button").textContent = state.account_required ? "Asociați codul" : "Folosiți codul";
-  $("#claimBrowser").hidden = !state.authenticated || !state.legacy_available;
+  $("#pricingBalance").hidden = !(state.sessions > 0);
+  $("#pricingBalance").textContent = state.sessions > 0 ? `Mai aveți ${sessionsLabel(state.sessions)} în cont.` : "";
+  $("#pricingTrial").hidden = entry !== "trial";
   $("#accountPrices").hidden = !state.enabled;
   $("#accountBalance").textContent = state.enabled ? state.sessions > 0 ? `Mai aveți ${sessionsLabel(state.sessions)} în cont.` : "Momentan nu aveți simulări cumpărate." : "";
 }
@@ -57,7 +54,7 @@ const say = (text) => { $("#payNotice").textContent = text; };
 
 export function openPrices(text = "") {
   say(text);
-  $("#navPricing").click();
+  $("#navPricing").click(); // legătura din meniu duce la secțiunea de prețuri
 }
 
 // true = poate începe; altfel se deschide contul sau prețurile.
@@ -145,24 +142,10 @@ export async function setupBilling() {
     document.querySelectorAll("[data-pack]").forEach((b) => { b.disabled = false; });
     say("");
   });
-  $("#codeForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (state.account_required && (!state.authenticated || !state.email_verified)) {
-      openAccount(state.authenticated ? "Confirmați adresa de e-mail înainte de asocierea codului." : "Autentificați-vă pentru a asocia codul.", true);
-      return;
-    }
-    try {
-      show(await call("/redeem", { code: $("#codeInput").value }));
-      $("#codeInput").value = "";
-      say(state.sessions ? `${state.account_required ? "Cod asociat contului." : "Cod acceptat."} Mai aveți ${sessionsLabel(state.sessions)}.` : "Cod corect, dar simulările lui au fost folosite.");
-    } catch (error) { say(error.message); }
-  });
-  $("#claimBrowser").addEventListener("click", async () => {
-    if (!state.email_verified) { openAccount("Confirmați adresa de e-mail înainte de asocierea achiziției.", true); return; }
-    try {
-      show(await call("/redeem", { from_browser: true }));
-      say("Achiziția din acest browser a fost asociată contului dumneavoastră.");
-    } catch (error) { say(error.message); }
+  // Proba gratuită, din secțiunea de prețuri: același buton ca pe prima pagină.
+  $("#pricingTrialStart").addEventListener("click", () => {
+    const start = [$("#liveButton"), $("#mockButton")].find((button) => !button.hidden && !button.disabled);
+    start?.click();
   });
   await setupAccount(async () => {
     await refreshBilling();

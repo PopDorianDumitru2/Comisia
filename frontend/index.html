@@ -47,14 +47,12 @@
     <header class="masthead">
       <div class="identity">
         <a class="wordmark" href="/" aria-label="Comisia, pagina principală" data-home translate="no">Comisia</a>
-        <span class="product-name">Simulator de interviu INM</span>
       </div>
-      <nav id="navigation" aria-label="Despre interviu">
-        <button data-panel="motivation">Etapele probei</button>
-        <button data-panel="panel">Membrii comisiei</button>
-        <button data-panel="criteria">Evaluare</button>
-        <button data-panel="candidateGuide">Ghidul candidatului</button>
-        <button data-panel="pricing" id="navPricing" hidden>Prețuri</button>
+      <nav id="navigation" aria-label="Pagina principală">
+        <a href="#etape" data-section="etape">Etapele probei</a>
+        <a href="#comisia" data-section="comisia">Membrii comisiei</a>
+        <a href="#ghid" data-section="ghid">Ghidul candidatului</a>
+        <a href="#preturi" data-section="preturi" id="navPricing" hidden>Prețuri</a>
         <button data-panel="account" id="navAccount" class="nav-account" hidden>Contul meu</button>
       </nav>
       <button class="menu" aria-label="Meniu" aria-expanded="false" aria-controls="navigation"><span aria-hidden="true" class="icon"></span></button>
@@ -64,12 +62,17 @@
       <div id="intro" tabindex="-1">
         <div class="prompt" aria-live="polite" aria-atomic="true">
           <h1 id="waitingTitle">„De ce doriți să deveniți magistrat?”</h1>
-          <p class="byline"><span id="examiner"></span><span id="role"></span></p>
+          <p class="byline"><span id="examiner">Elena Vasilescu</span><span id="role">Președinta comisiei</span></p>
         </div>
-        <p class="hall-lede" id="format">Exersați interviul de admitere la INM cu o comisie virtuală de cinci membri.</p>
+        <ul class="hall-steps" id="format">
+          <li>Completați fișa de prezentare.</li>
+          <li>Pregătiți un text la prima vedere.</li>
+          <li>Răspundeți celor cinci membri ai comisiei.</li>
+          <li>Primiți fișa de evaluare, cu punctaj orientativ.</li>
+        </ul>
         <div class="hall-actions">
           <button class="start" id="liveButton" hidden aria-describedby="availability"><span aria-hidden="true" class="icon mic"></span>Intrați cu microfonul</button>
-          <button class="start" id="mockButton" aria-describedby="format availability"><span aria-hidden="true" class="icon pen"></span>Exersați în scris</button>
+          <button class="start" id="mockButton" hidden aria-describedby="availability"><span aria-hidden="true" class="icon pen"></span>Exersați în scris</button>
         </div>
         <button class="btn btn-quiet" type="button" id="lastReport" hidden>Revedeți ultima fișă de evaluare</button>
         <p id="balance" hidden></p>
@@ -126,39 +129,9 @@
       </div>
     </div>
 
-    <footer class="hall-footer">
-      <div class="samples" role="group" aria-label="Exemple de întrebări">
-        <span>Întrebări de probă</span>
-        <button data-example="motivation" aria-pressed="true">Motivație</button>
-        <button data-example="reading" aria-pressed="false">Analiză de text</button>
-        <button data-example="ethics" aria-pressed="false">Etică</button>
-      </div>
-      <button class="sound" id="ambience" aria-label="Ticăitul ceasului" aria-pressed="false">
-        <span aria-hidden="true" class="icon"></span><span>Ticăitul ceasului</span>
-      </button>
-    </footer>
-
     <dialog id="guide">
       <button class="close" id="guideClose" type="button" aria-label="Închideți"><span aria-hidden="true" class="icon"></span></button>
       <button class="guide-back" id="guideBack" type="button" hidden><span class="icon arrow-left" aria-hidden="true"></span> Înapoi</button>
-      <section id="pricing" hidden>
-        <h2>Prețuri</h2>
-        <p>O simulare este un interviu întreg: pregătirea textului, cele trei etape cu toți cei cinci membri ai comisiei și fișa de evaluare.</p>
-        <p id="accountPurchaseHint" class="account-purchase" hidden>Autentificați-vă pentru a avea simulările cumpărate în cont, pe orice dispozitiv. <button class="text-action" type="button" data-panel="account">Intrați în cont</button></p>
-        <label class="checkout-consent"><input type="checkbox" id="acceptTerms" required /> <span>Accept <a href="/termeni" target="_blank" rel="noopener noreferrer">termenii</a> și solicit începerea imediată a serviciului. Înțeleg că dreptul de retragere încetează după prestarea integrală a serviciului. Am citit <a href="/confidentialitate" target="_blank" rel="noopener noreferrer">politica de confidențialitate</a>.</span></label>
-        <div class="packs">
-          <div><p class="pack-price">149 lei</p><p>O simulare</p><button class="btn" type="button" data-pack="una">Cumpărați una</button></div>
-          <div><p class="pack-price">549 lei</p><p>Cinci simulări, 109,80 lei fiecare</p><button class="btn btn-primary" type="button" data-pack="cinci">Cumpărați cinci</button></div>
-        </div>
-        <p id="payNotice" role="status"></p>
-        <p id="ownCode" hidden>Codul dumneavoastră: <strong translate="no"></strong>. Păstrați-l: cu el folosiți simulările și pe alt dispozitiv.</p>
-        <form id="codeForm">
-          <label for="codeInput" id="codeLabel">Aveți deja un cod?</label>
-          <div><input id="codeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required /><button class="btn" type="submit">Folosiți codul</button></div>
-        </form>
-        <button id="claimBrowser" type="button" class="text-action" hidden>Asociați achiziția anterioară din acest browser</button>
-        <p class="fineprint">Plata se face cu cardul, pe pagina securizată Stripe. O simulare plătită se consideră folosită la încheierea interviului sau după trei ore de la prima pornire. În acest interval puteți porni aceeași simulare de cel mult patru ori.</p>
-      </section>
       <section id="account" hidden>
         <h2 id="accountTitle">Contul dumneavoastră</h2>
         <p id="accountIntro">Creați un cont gratuit sau autentificați-vă. Proba gratuită și simulările cumpărate rămân în cont, pe orice dispozitiv.</p>
@@ -182,7 +155,7 @@
             <p>Confirmați adresa de e-mail pentru a cumpăra sau asocia simulări.</p>
             <div class="account-links"><button type="button" class="text-action" id="accountResend">Retrimiteți e-mailul</button><button type="button" class="btn" id="accountVerified">Am confirmat adresa</button></div>
           </div>
-          <div class="account-actions"><button class="btn btn-primary" id="accountPrices" type="button" data-panel="pricing">Vedeți pachetele</button><button class="btn" id="accountLogout" type="button">Ieșiți din cont</button></div>
+          <div class="account-actions"><button class="btn btn-primary" id="accountPrices" type="button" data-section="preturi">Vedeți pachetele</button><button class="btn" id="accountLogout" type="button">Ieșiți din cont</button></div>
           <button class="text-action account-delete" type="button" id="accountDelete" aria-expanded="false" aria-controls="accountDeleteConfirm">Ștergeți contul</button>
           <div id="accountDeleteConfirm" class="account-delete-confirm" hidden>
             <p id="accountDeleteText">Contul și adresa de e-mail se șterg definitiv. Simulările rămase în cont se pierd. Pentru o rambursare, scrieți-ne înainte la <a href="mailto:dorian@memento-media.eu">dorian@memento-media.eu</a>.</p>
@@ -191,53 +164,125 @@
         </div>
         <p id="accountNotice" class="account-notice" role="status" aria-live="polite"></p>
       </section>
-      <section id="panel" hidden>
-        <h2>Membrii comisiei</h2>
-        <p>Cinci personaje fictive, generate cu AI, vă ascultă răspunsurile. Președinta conduce interviul.</p>
-        <img class="portrait" width="2048" height="1152" src="assets/comisia-5.webp" alt="Comisia virtuală la masa de interviu" loading="lazy" />
-        <dl id="roster"></dl>
-      </section>
-      <section id="criteria" hidden>
-        <h2>Criterii de evaluare</h2>
-        <p>Fișa de la final arată cum se distribuie cele 100 de puncte între cele trei criterii.</p>
-        <dl>
-          <div><dt>Motivație</dt><dd>20 de puncte</dd></div>
-          <div><dt>Aptitudini specifice</dt><dd>40 de puncte</dd></div>
-          <div><dt>Etică profesională</dt><dd>40 de puncte</dd></div>
-        </dl>
-        <p>Revedeți răspunsurile în stenogramă și identificați ce merită exersat. Punctajul este orientativ și nu garantează admiterea.</p>
-      </section>
-      <section id="candidateGuide" hidden>
-        <h2>Ghidul candidatului</h2>
-        <p>Simularea urmează cele trei etape ale interviului de admitere la Institutul Național al Magistraturii, cu pregătirea scrisă dinaintea lor.</p>
-        <h3>Înainte de interviu</h3>
-        <p>Alegeți un loc liniștit. Completați fișa de prezentare, apoi extrageți un bilet cu un text la prima vedere. Aveți 30 de minute pentru analiza scrisă și puteți intra mai devreme.</p>
-        <h3>În sală</h3>
-        <p>Răspundeți cu voce tare sau în scris; aveți timp de gândire. Comisia pune mai multe sau mai puține întrebări, după cum merge discuția. Doar interviul vocal necesită microfon. Dacă sala este ocupată, puteți aștepta sau puteți începe imediat exercițiul scris.</p>
-        <h3>La final</h3>
-        <p>Comisia deliberează cam două minute, apoi primiți fișa de evaluare. Dacă apăsați „Încheiați interviul” mai devreme, se iau în calcul doar răspunsurile date.</p>
-        <p class="fineprint">Simulare independentă de INM. Personaje fictive, sală generică. Întrebările sunt de antrenament, construite pe structura și criteriile publice ale probei, nu subiecte reale. Evaluarea nu este diagnostic psihologic și nu garantează admiterea.</p>
-      </section>
-      <section id="motivation" hidden>
-        <small>Etapa 1</small><h2>Prezentare și motivație</h2>
-        <p>Prezentați o experiență personală sau profesională care v-a influențat alegerea carierei. Comisia vă poate cere să vă explicați motivele.</p>
-        <blockquote>„De ce doriți să deveniți magistrat?”</blockquote>
-        <button class="forward" data-panel="reading">Text la prima vedere <span aria-hidden="true" class="icon arrow"></span></button>
-      </section>
-      <section id="reading" hidden>
-        <small>Etapa 2</small><h2>Text la prima vedere</h2>
-        <p>Identificați teza textului. Explicați argumentele autorului și arătați unde poate fi contestată concluzia.</p>
-        <blockquote>„Cum ați contesta teza autorului?”</blockquote>
-        <button class="forward" data-panel="ethics">Speță de etică <span aria-hidden="true" class="icon arrow"></span></button>
-      </section>
-      <section id="ethics" hidden>
-        <small>Etapa 3</small><h2>Speță de etică</h2>
-        <p>O rudă vă cere un sfat despre un dosar aflat pe rolul instanței dumneavoastră. Explicați cum ați proceda și ce ar putea pune la îndoială imparțialitatea dumneavoastră.</p>
-        <blockquote>„Cum vă păstrați imparțialitatea?”</blockquote>
-        <button class="forward" data-panel="criteria">Criterii de evaluare <span aria-hidden="true" class="icon arrow"></span></button>
-      </section>
     </dialog>
   </main>
+  <div class="home" id="home">
+    <section class="home-section" id="etape" aria-labelledby="etapeTitle">
+      <div class="section-head">
+        <p class="kicker">Proba de interviu</p>
+        <h2 id="etapeTitle">Etapele probei</h2>
+        <p class="section-lede">Înainte de sală completați fișa de prezentare și aveți 30 de minute pentru analiza scrisă a unui text la prima vedere. Apoi intrați în fața comisiei.</p>
+      </div>
+      <ol class="stages">
+        <li>
+          <span class="stage-number" aria-hidden="true">1</span>
+          <h3>Prezentare și motivație</h3>
+          <p>Prezentați o experiență personală sau profesională care v-a influențat alegerea carierei. Comisia vă poate cere să vă explicați motivele.</p>
+          <blockquote>„De ce doriți să deveniți magistrat?”</blockquote>
+        </li>
+        <li>
+          <span class="stage-number" aria-hidden="true">2</span>
+          <h3>Text la prima vedere</h3>
+          <p>Identificați teza textului. Explicați argumentele autorului și arătați unde poate fi contestată concluzia.</p>
+          <blockquote>„Cum ați contesta teza autorului?”</blockquote>
+        </li>
+        <li>
+          <span class="stage-number" aria-hidden="true">3</span>
+          <h3>Speță de etică</h3>
+          <p>O rudă vă cere un sfat despre un dosar aflat pe rolul instanței dumneavoastră. Explicați cum ați proceda și ce v-ar putea pune la îndoială imparțialitatea.</p>
+          <blockquote>„Cum vă păstrați imparțialitatea?”</blockquote>
+        </li>
+      </ol>
+    </section>
+
+    <section class="home-section" id="comisia" aria-labelledby="comisiaTitle">
+      <div class="section-head">
+        <p class="kicker">Cine vă ascultă</p>
+        <h2 id="comisiaTitle">Membrii comisiei</h2>
+        <p class="section-lede">Cinci personaje fictive, generate cu AI, vă ascultă răspunsurile și continuă de la ce spuneți. Președinta conduce interviul.</p>
+      </div>
+      <figure class="panel-photo">
+        <img width="2048" height="1152" src="assets/comisia-5.webp" alt="Comisia virtuală la masa de interviu" loading="lazy" />
+        <figcaption><dl id="roster"></dl></figcaption>
+      </figure>
+    </section>
+
+    <section class="home-section" id="ghid" aria-labelledby="ghidTitle">
+      <div class="section-head">
+        <p class="kicker">Ce vă așteaptă</p>
+        <h2 id="ghidTitle">Ghidul candidatului</h2>
+        <p class="section-lede">Simularea urmează cele trei etape ale interviului de admitere la Institutul Național al Magistraturii, cu pregătirea scrisă dinaintea lor.</p>
+      </div>
+      <div class="guide-steps">
+        <div>
+          <h3>Înainte de interviu</h3>
+          <p>Alegeți un loc liniștit. Completați fișa de prezentare, apoi extrageți un bilet cu un text la prima vedere. Aveți 30 de minute pentru analiza scrisă și puteți intra mai devreme.</p>
+        </div>
+        <div>
+          <h3>În sală</h3>
+          <p>Răspundeți cu voce tare și luați-vă timp de gândire. Comisia pune mai multe sau mai puține întrebări, după cum merge discuția.</p>
+        </div>
+        <div>
+          <h3>La final</h3>
+          <p>Comisia deliberează cam două minute, apoi primiți fișa de evaluare. Dacă încheiați interviul mai devreme, se iau în calcul doar răspunsurile date.</p>
+        </div>
+      </div>
+      <div class="criteria" aria-labelledby="criteriaTitle">
+        <h3 id="criteriaTitle">Cum se împart cele 100 de puncte</h3>
+        <dl class="criteria-bar">
+          <div style="--share: 20"><dt>Motivație</dt><dd>20 de puncte</dd></div>
+          <div style="--share: 40"><dt>Aptitudini specifice</dt><dd>40 de puncte</dd></div>
+          <div style="--share: 40"><dt>Etică profesională</dt><dd>40 de puncte</dd></div>
+        </dl>
+      </div>
+      <p class="fineprint">Simulare independentă de INM. Personaje fictive, sală generică. Întrebările sunt de antrenament, construite pe structura și criteriile publice ale probei, nu subiecte reale. Punctajul este orientativ: nu este un diagnostic psihologic și nu garantează admiterea.</p>
+    </section>
+
+    <section class="home-section pricing" id="preturi" aria-labelledby="preturiTitle" hidden>
+      <div class="section-head">
+        <p class="kicker">Simulări complete, cu toată comisia</p>
+        <h2 id="preturiTitle">Prețuri</h2>
+        <p class="pricing-balance" id="pricingBalance" hidden></p>
+      </div>
+      <div class="plans">
+        <article class="plan">
+          <h3 class="plan-qty"><strong>1</strong> simulare</h3>
+          <p class="plan-price"><strong>149</strong> lei</p>
+          <p class="plan-unit">149 lei de simulare</p>
+          <ul class="plan-points">
+            <li>Biletul extras, cu textul la prima vedere.</li>
+            <li>Interviul complet, cu toți cei cinci membri ai comisiei.</li>
+            <li>Întrebări în toate cele trei etape ale probei.</li>
+            <li>Fișa de evaluare, cu punctajul pe criterii.</li>
+          </ul>
+          <button class="btn plan-buy" type="button" data-pack="una">Cumpărați 1 simulare</button>
+        </article>
+        <article class="plan plan-best">
+          <p class="plan-badge">Recomandat</p>
+          <h3 class="plan-qty"><strong>5</strong> simulări</h3>
+          <p class="plan-price"><strong>549</strong> lei</p>
+          <p class="plan-unit">109,80 lei de simulare, în loc de 149 lei</p>
+          <p class="plan-save">5 simulări la prețul a mai puțin de 4: economisiți 196 lei</p>
+          <ul class="plan-points">
+            <li>De cinci ori tot ce include o simulare.</li>
+            <li>Repetați până când răspunsurile vin firesc.</li>
+            <li>Comparați fișele de evaluare de la o simulare la alta.</li>
+            <li>La fiecare simulare extrageți un bilet nou.</li>
+          </ul>
+          <button class="btn btn-primary plan-buy" type="button" data-pack="cinci">Cumpărați 5 simulări</button>
+        </article>
+      </div>
+      <label class="checkout-consent"><input type="checkbox" id="acceptTerms" required /> <span>Accept <a href="/termeni" target="_blank" rel="noopener noreferrer">termenii</a> și solicit începerea imediată a serviciului. Înțeleg că dreptul de retragere încetează după prestarea integrală a serviciului. Am citit <a href="/confidentialitate" target="_blank" rel="noopener noreferrer">politica de confidențialitate</a>.</span></label>
+      <p id="payNotice" role="status"></p>
+      <ul class="pricing-trust">
+        <li>Plată cu cardul, prin Stripe</li>
+        <li>Fără abonament</li>
+        <li>Simulările rămân în cont, pe orice dispozitiv</li>
+      </ul>
+      <p class="pricing-trial" id="pricingTrial" hidden>Nu sunteți încă sigur? <button class="text-action" type="button" id="pricingTrialStart">Încercați gratuit</button> un interviu scurt, cu doi membri ai comisiei.</p>
+      <p class="fineprint">O simulare plătită se consideră folosită la încheierea interviului sau după trei ore de la prima pornire. În acest interval puteți porni aceeași simulare de cel mult patru ori.</p>
+    </section>
+  </div>
   <footer class="site-footer" id="siteFooter"><div class="site-footer-inner"><p>© {{YEAR}} {{LEGAL_NAME}}</p><nav aria-label="Informații legale"><a href="/termeni">Termeni</a><a href="/confidentialitate">Confidențialitate</a><a href="/cookies">Cookie-uri</a><a href="/contact">Contact</a><a href="/retragere">Retragere din contract</a><a href="https://anpc.ro" target="_blank" rel="noopener noreferrer">ANPC</a></nav><a class="site-footer-sal" href="https://reclamatiisal.anpc.ro" target="_blank" rel="noopener noreferrer"><img src="/assets/brand/anpc-sal.png" alt="ANPC – Soluționarea alternativă a litigiilor" width="250" height="50" /></a><p class="site-footer-note">Simulare independentă, fără legătură cu INM sau CSM. Personaje fictive, generate cu AI.</p></div></footer>
   <main class="room" id="room" aria-label="Sala comisiei">
     <div class="scene">

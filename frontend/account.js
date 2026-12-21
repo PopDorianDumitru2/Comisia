@@ -58,7 +58,7 @@ function applyIdentity(next) {
   render();
   if (state.authenticated && state.email_verified && returnToPrices) {
     returnToPrices = false;
-    $("#navPricing").click();
+    $("#navPricing").click(); // legătura din meniu duce la secțiunea de prețuri
   }
   return onChange();
 }
