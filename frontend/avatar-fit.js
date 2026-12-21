@@ -12,6 +12,16 @@ export const SQUARES = {
   procuror: [1058, 260, 650],
   profesor: [1465, 220, 690],
 };
+// Unde stă capul omului în poza de pe scaun: creștetul și mijlocul lui, în
+// fracțiuni din canvas, măsurate pe imaginile din tools/avatar-sources. Anam
+// încadrează omul mai de aproape; după primul cadru, fața live e adusă aici.
+export const HEADS = {
+  psiholog: { top: .2778, x: .4867 },
+  "judecator-civil": { top: .2986, x: .5064 },
+  presedinte: { top: .2778, x: .5005 },
+  procuror: { top: .3056, x: .5005 },
+  profesor: { top: .3472, x: .4934 },
+};
 const LAYERS = { psiholog: [0, 430], "judecator-civil": [340, 500], presedinte: [730, 500], procuror: [1140, 500], profesor: [1548, 500] };
 const COLUMN = 2048 / 5;
 const HEIGHT = 1152;

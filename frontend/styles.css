@@ -323,15 +323,8 @@ kbd { font: inherit; padding: 1px 5px; border: 1px solid var(--rule-strong); bor
   .parts { justify-self: center; gap: 0; font-size: .79rem; }
   .parts li { white-space: normal; gap: 1px; }
   .hint, #stenogramCount { display: none; }
-  /* Pe telefon privirea se apropie de cel care vorbește, ca o cameră. */
+  /* Pe telefon sala rămâne întreagă: cel care vorbește are aceeași mărime ca ceilalți. */
   .scene { height: min(56.25vw, 45svh); }
-  .scene-photo, .bench { transition: transform .9s ease; transform-origin: var(--cam, 50%) 45%; }
-  .scene:has(.active.avatar-on) :is(.scene-photo, .bench) { transform: scale(var(--zoom, 2.1)); }
-  .scene:has(.member:nth-child(1).active) { --cam: 0%; --zoom: 2.6; }
-  .scene:has(.member:nth-child(2).active) { --cam: 12%; }
-  .scene:has(.member:nth-child(4).active) { --cam: 84%; }
-  .scene:has(.member:nth-child(5).active) { --cam: 100%; --zoom: 2.6; }
-  .scene:has(.active.avatar-on) .active::after { display: none; }
   .speaker { margin-bottom: 10px; font-size: .8rem; }
   body[data-session="mock"] .status, body[data-session="live"] .status { display: none; }
   .answer-actions button { width: 100%; }

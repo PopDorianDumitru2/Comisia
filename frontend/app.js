@@ -1,7 +1,7 @@
 import { leaveLanding, setupExamples, renderPanel } from "./landing.js";
 import { initNavigation, currentEntry, markView, goHome, closePanels } from "./navigation.js";
 import { AnamSeatManager } from "./anam.js";
-import { SQUARES, liveLayers } from "./avatar-fit.js";
+import { HEADS, SQUARES, liveLayers } from "./avatar-fit.js";
 import { startKey } from "./greenscreen.js";
 import { MicListener, waitForLine } from "./mic.js";
 import { AnswerListener, patience, sameWords } from "./listen.js";
@@ -409,7 +409,7 @@ async function showAvatar(memberElement) {
   const canvas = memberElement.querySelector(".live canvas");
   if (canvas && live) {
     keys.get(memberElement)?.stop();
-    const key = startKey(live, canvas);
+    const key = startKey(live, canvas, HEADS[memberElement.dataset.member]);
     if (!key) return; // fără WebGL: vocea merge, pe scaun rămâne animația
     keys.set(memberElement, key);
   }

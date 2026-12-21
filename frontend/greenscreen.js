@@ -98,7 +98,8 @@ export function wayBack(rest, now) {
 }
 
 // Desenează video-ul în canvas până la stop(). Întoarce null fără WebGL.
-export function startKey(video, canvas) {
+// target = unde stă capul în poza de pe scaun; fără el, se păstrează primul cadru.
+export function startKey(video, canvas, target = null) {
   const paint = painter(canvas);
   if (!paint) return null;
   let running = true;
@@ -107,7 +108,12 @@ export function startKey(video, canvas) {
   canvas.style.transform = "";
   const frame = () => {
     if (!running) return;
-    if (video.videoWidth && video.readyState >= 2 && paint(video) && !rest) rest = measure(canvas);
+    if (video.videoWidth && video.readyState >= 2 && paint(video) && !rest) {
+      // Anam încadrează mai strâns decât poza: omul ar apărea mai mare și mai sus.
+      const first = measure(canvas);
+      rest = target || first;
+      canvas.style.transform = wayBack(target, first);
+    }
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(frame);
     else requestAnimationFrame(frame);
   };
